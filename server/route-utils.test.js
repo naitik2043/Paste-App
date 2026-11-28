@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRouteHandler } from "./route-utils.js";
+import { createRouteHandler, normalizeRouteSegments } from "./route-utils.js";
 
 test("maps a static API route into request path segments", async () => {
   const req = { query: { existing: "value" } };
@@ -25,4 +25,17 @@ test("resolves route segments from the incoming request", () => {
 test("rejects invalid handler and path configuration", () => {
   assert.throws(() => createRouteHandler(null, "pastes"), /handler function/);
   assert.throws(() => createRouteHandler(() => {}, 42), /route path/);
+});
+
+
+test("normalizes rewritten API paths into route segments", () => {
+  assert.deepEqual(normalizeRouteSegments("pastes/abc123/restore"), ["pastes", "abc123", "restore"]);
+  assert.deepEqual(normalizeRouteSegments(["auth", "password"]), ["auth", "password"]);
+  assert.deepEqual(normalizeRouteSegments(["pastes/abc123", "", null]), ["pastes", "abc123"]);
+  assert.deepEqual(normalizeRouteSegments(undefined), []);
+});
+
+test("supports a route resolver that reads the rewritten path", () => {
+  const handler = createRouteHandler((request) => request.query.path, (request) => normalizeRouteSegments(request.query.route));
+  assert.deepEqual(handler({ query: { route: "share/opaque-token" } }, {}), ["share", "opaque-token"]);
 });

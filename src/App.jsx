@@ -1,27 +1,28 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from "react-router-dom";
 import { SessionProvider } from "./context/SessionContext";
 import { useSession } from "./context/useSession";
 import AppShell from "./components/AppShell";
 import PublicSiteLayout from "./components/PublicSiteLayout";
-import Home from "./pages/Home";
-import Paste from "./pages/Paste";
-import ViewPaste from "./pages/ViewPaste";
-import SharedPaste from "./pages/SharedPaste";
-import Profile from "./pages/Profile";
-import Settings from "./pages/Settings";
-import Landing from "./pages/Landing";
-import About from "./pages/About";
-import Help from "./pages/Help";
-import Privacy from "./pages/Privacy";
-import Terms from "./pages/Terms";
-import Login from "./pages/Login";
-import Signup from "./pages/Signup";
-import VerifyEmail from "./pages/VerifyEmail";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import NotFound from "./pages/NotFound";
-import Analytics from "./pages/Analytics";
-import Compare from "./pages/Compare";
+const Home = lazy(() => import("./pages/Home.jsx"));
+const Paste = lazy(() => import("./pages/Paste.jsx"));
+const ViewPaste = lazy(() => import("./pages/ViewPaste.jsx"));
+const SharedPaste = lazy(() => import("./pages/SharedPaste.jsx"));
+const Profile = lazy(() => import("./pages/Profile.jsx"));
+const Settings = lazy(() => import("./pages/Settings.jsx"));
+const Landing = lazy(() => import("./pages/Landing.jsx"));
+const About = lazy(() => import("./pages/About.jsx"));
+const Help = lazy(() => import("./pages/Help.jsx"));
+const Privacy = lazy(() => import("./pages/Privacy.jsx"));
+const Terms = lazy(() => import("./pages/Terms.jsx"));
+const Login = lazy(() => import("./pages/Login.jsx"));
+const Signup = lazy(() => import("./pages/Signup.jsx"));
+const VerifyEmail = lazy(() => import("./pages/VerifyEmail.jsx"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword.jsx"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword.jsx"));
+const NotFound = lazy(() => import("./pages/NotFound.jsx"));
+const Analytics = lazy(() => import("./pages/Analytics.jsx"));
+const Compare = lazy(() => import("./pages/Compare.jsx"));
 
 function LoadingScreen() {
   return (
@@ -88,5 +89,11 @@ const router = createBrowserRouter([
 ]);
 
 export default function App() {
-  return <SessionProvider><RouterProvider router={router} /></SessionProvider>;
+  return (
+    <SessionProvider>
+      <Suspense fallback={<LoadingScreen />}>
+        <RouterProvider router={router} />
+      </Suspense>
+    </SessionProvider>
+  );
 }

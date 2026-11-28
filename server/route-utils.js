@@ -1,3 +1,11 @@
+export function normalizeRouteSegments(value) {
+  const values = Array.isArray(value) ? value : [value];
+  return values
+    .filter((segment) => typeof segment === "string")
+    .flatMap((segment) => segment.split("/"))
+    .filter((segment) => segment.length > 0);
+}
+
 export function createRouteHandler(apiHandler, routePath) {
   if (typeof apiHandler !== "function") {
     throw new TypeError("An API handler function is required.");

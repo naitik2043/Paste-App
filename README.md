@@ -81,7 +81,7 @@ The comparison view uses the saved solutions in the most recent 500 snippets. It
 
 ### Language support
 
-The language catalog is shared between the create, edit, filter, and comparison experiences. The API validates language values on the server.
+The canonical 32-language catalog lives in `shared/languages.js` and is used by both the frontend and server-side API validation, preventing supported-language lists from drifting.
 
 | Group | Available choices |
 | --- | --- |
@@ -154,7 +154,7 @@ The backup does not include revision history, share passwords, or active share t
 
 ## Application architecture
 
-The browser application communicates with Vercel API functions. API route files delegate to a shared handler in `server/index.js`, which validates requests, authenticates the current user, enforces ownership checks, and reads or writes MongoDB documents.
+The browser application keeps its existing `/api/*` endpoints. A Vercel rewrite sends those requests to one static serverless function, `api/index.js`, which reconstructs the original route segments and delegates to the shared handler in `server/index.js`. This keeps the Hobby deployment below its serverless-function count limit without changing the frontend API contract. The shared handler validates requests, authenticates the current user, enforces ownership checks, and reads or writes MongoDB documents.
 
 ```mermaid
 flowchart TD
@@ -335,7 +335,7 @@ Or run the complete local quality gate:
 npm run check
 ```
 
-The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
+The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
 
 Current test files cover route utilities, request security, share-password security, standalone authentication, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
 
@@ -381,15 +381,11 @@ For responsible disclosure instructions, read [SECURITY.md](SECURITY.md).
 
 ```text
 Paste-App/
-├── api/                       # Vercel serverless route entry points
-│   ├── auth/                  # Authentication and account routes
-│   ├── folders/               # Collection routes
-│   ├── pastes/                # Snippet and revision routes
-│   ├── share/                 # Public share route
-│   ├── export.js
-│   ├── import.js
-│   └── stats.js
+├── api/
+│   └── index.js               # Single Vercel API function for all /api/* routes
 ├── public/                    # Static assets, favicon, robots and sitemap
+├── shared/
+│   └── languages.js           # Canonical browser/API language catalog
 ├── server/
 │   ├── index.js               # Shared API handler and MongoDB models
 │   ├── standalone-auth.js     # Standalone authentication flows
@@ -399,7 +395,7 @@ Paste-App/
 ├── src/
 │   ├── components/            # Shared UI and application shell
 │   ├── context/               # Session provider and hooks
-│   ├── data/                  # Navigation and supported language catalog
+│   ├── data/                  # Frontend language-catalog re-export
 │   ├── pages/                 # Public, account, workspace and analytics pages
 │   ├── utils/                 # Launch-ticket, download and secret-warning helpers
 │   ├── App.jsx                # Client-side route definitions

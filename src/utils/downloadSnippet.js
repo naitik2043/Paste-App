@@ -1,8 +1,10 @@
 const EXTENSIONS = Object.freeze({
-  bash: "sh", c: "c", cpp: "cpp", csharp: "cs", css: "css", dockerfile: "dockerfile",
-  go: "go", html: "html", java: "java", javascript: "js", json: "json",
-  kotlin: "kt", markdown: "md", php: "php", python: "py", ruby: "rb", rust: "rs",
-  sql: "sql", swift: "swift", text: "txt", tsx: "tsx", typescript: "ts", xml: "xml", yaml: "yml"
+  bash: "sh", c: "c", cpp: "cpp", csharp: "cs", css: "css", dart: "dart",
+  dockerfile: "dockerfile", go: "go", graphql: "graphql", html: "html",
+  java: "java", javascript: "js", json: "json", jsx: "jsx", kotlin: "kt",
+  lua: "lua", markdown: "md", perl: "pl", php: "php", powershell: "ps1",
+  python: "py", r: "r", ruby: "rb", rust: "rs", scala: "scala", sql: "sql",
+  swift: "swift", text: "txt", tsx: "tsx", typescript: "ts", xml: "xml", yaml: "yml"
 });
 
 export function getSnippetFilename(title, language) {
