@@ -1,4 +1,5 @@
 import { LANGUAGES } from "../shared/languages.js";
+export { LANGUAGES };
 
 const MAX_CONTENT_BYTES = 1024 * 1024;
 
