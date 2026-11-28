@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  assertEmailDeliveryReady,
   createAuthToken,
   hashAuthToken,
   hashPassword,
@@ -51,4 +52,61 @@ test("normalizes editable profile fields and enforces HTTPS links", () => {
   });
   assert.throws(() => normalizeProfileUpdate({ name: "Ada", website: "javascript:alert(1)" }), /valid website URL/);
   assert.throws(() => normalizeProfileUpdate({ name: " " }), /required/);
+});
+
+
+test("blocks production account-email actions before database changes when sender setup is incomplete", () => {
+  const keys = ["VERCEL", "NODE_ENV", "PUBLIC_APP_URL", "RESEND_API_KEY", "RESEND_FROM_EMAIL"];
+  const previous = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
+
+  try {
+    process.env.VERCEL = "1";
+    process.env.PUBLIC_APP_URL = "https://paste-app-wine.vercel.app";
+    process.env.RESEND_API_KEY = "test-key";
+    delete process.env.RESEND_FROM_EMAIL;
+
+    assert.throws(
+      () => assertEmailDeliveryReady({ headers: {} }),
+      (error) => error.status === 503 && error.code === "EMAIL_DELIVERY_UNAVAILABLE"
+    );
+
+    process.env.RESEND_FROM_EMAIL = "Paste Vault <accounts@example.com>";
+    assert.equal(assertEmailDeliveryReady({ headers: {} }), true);
+  } finally {
+    for (const key of keys) {
+      if (previous[key] === undefined) delete process.env[key];
+      else process.env[key] = previous[key];
+    }
+  }
+});
+
+test("rejects non-HTTPS canonical origins in the production email preflight", () => {
+  const previous = {
+    vercel: process.env.VERCEL,
+    nodeEnv: process.env.NODE_ENV,
+    publicUrl: process.env.PUBLIC_APP_URL,
+    apiKey: process.env.RESEND_API_KEY,
+    from: process.env.RESEND_FROM_EMAIL
+  };
+  try {
+    process.env.VERCEL = "1";
+    process.env.PUBLIC_APP_URL = "http://paste-vault.example.com";
+    process.env.RESEND_API_KEY = "test-key";
+    process.env.RESEND_FROM_EMAIL = "accounts@example.com";
+    assert.throws(
+      () => assertEmailDeliveryReady({ headers: {} }),
+      (error) => error.status === 503 && /HTTPS/.test(error.message)
+    );
+  } finally {
+    for (const [key, value] of Object.entries({
+      VERCEL: previous.vercel,
+      NODE_ENV: previous.nodeEnv,
+      PUBLIC_APP_URL: previous.publicUrl,
+      RESEND_API_KEY: previous.apiKey,
+      RESEND_FROM_EMAIL: previous.from
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 });

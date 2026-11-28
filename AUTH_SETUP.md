@@ -27,7 +27,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 
 Verify the sender domain in Resend, create an API key with email-sending access and configure the sender address. Send a test email before opening registration publicly. Verification links expire after 24 hours; password-reset links expire after one hour. Both tokens are single-use and only their SHA-256 digests are stored in MongoDB.
 
-Without Resend credentials, the local development environment logs development-only action links. The development fallback is disabled in production. A production registration may create a pending, unverified credential before delivery configuration is corrected; configure the mail service and use the resend-verification endpoint to issue a new link.
+Without Resend credentials, the local development environment logs development-only action links. The development fallback is disabled in production. Production registration, account linking, verification resends, and password-reset requests now check the sender configuration and canonical HTTPS origin before creating credentials or rotating one-time tokens. This prevents incomplete email settings from creating accounts that cannot receive their verification link. A provider-side delivery failure can still occur after a credential or token is prepared; after fixing the sender configuration, an unverified account can request a fresh verification link.
 
 ## Account linking model
 

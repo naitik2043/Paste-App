@@ -337,7 +337,17 @@ npm run check
 
 The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
 
-Current test files cover route utilities, request security, share-password security, standalone authentication, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
+Current test files cover route utilities, request security, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
+
+### Production smoke test
+
+After a deployment, run the read-only HTTP smoke suite against the public application:
+
+```bash
+npm run smoke:production -- https://paste-app-wine.vercel.app
+```
+
+The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, malformed authentication requests, same-origin enforcement, and robots rules. It deliberately does not create accounts, change data, send email, or replace a controlled authenticated end-to-end test.
 
 ## Deployment
 

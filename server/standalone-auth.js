@@ -170,6 +170,30 @@ function baseUrlForRequest(req) {
   return protocol + "://" + host;
 }
 
+
+export function assertEmailDeliveryReady(req) {
+  const isProduction = process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+  const apiKey = String(process.env.RESEND_API_KEY || "").trim();
+  const from = String(process.env.RESEND_FROM_EMAIL || "").trim();
+
+  if (isProduction && (!apiKey || !from)) {
+    const missing = [
+      ...(!apiKey ? ["RESEND_API_KEY"] : []),
+      ...(!from ? ["RESEND_FROM_EMAIL"] : [])
+    ];
+    throw authError(
+      "Email delivery is not configured. Set " + missing.join(" and ") + " in the Vercel project before enabling email account actions.",
+      503,
+      "EMAIL_DELIVERY_UNAVAILABLE"
+    );
+  }
+
+  // Validate the canonical origin before creating credentials or rotating a token.
+  baseUrlForRequest(req);
+  return true;
+}
+
+
 async function sendTransactionalEmail({ to, subject, text, html }) {
   const apiKey = String(process.env.RESEND_API_KEY || "").trim();
   const from = String(process.env.RESEND_FROM_EMAIL || "").trim();
@@ -242,6 +266,8 @@ export function createStandaloneAuthHandlers({ User, requireUser, send, bodyOf, 
       const existingCredential = await Credential.findOne({ emailNormalized: email }).select("_id").lean();
       if (existingCredential) return send(res, 409, { error: "An account with this email already exists. Sign in or reset your password." });
 
+      assertEmailDeliveryReady(req);
+
       const existingUser = await User.findOne({
         email: new RegExp("^" + escapeRegex(email) + "$", "i")
       }).select("_id name email tokenVersion").lean();
@@ -295,7 +321,10 @@ export function createStandaloneAuthHandlers({ User, requireUser, send, bodyOf, 
         });
       }
     } catch (error) {
-      return send(res, Number(error.status) || 400, { error: error.message || "Unable to create your account." });
+      return send(res, Number(error.status) || 400, {
+        error: error.message || "Unable to create your account.",
+        ...(error.code ? { code: error.code } : {})
+      });
     }
   }
 
@@ -330,6 +359,7 @@ export function createStandaloneAuthHandlers({ User, requireUser, send, bodyOf, 
         return send(res, 409, { error: "This email is already linked to another Paste Vault account. Accounts are never merged automatically." });
       }
 
+      assertEmailDeliveryReady(req);
       const passwordValue = hashPassword(bodyOf(req).password);
       const verificationToken = createAuthToken();
       try {
@@ -430,6 +460,7 @@ export function createStandaloneAuthHandlers({ User, requireUser, send, bodyOf, 
       return send(res, 200, { ok: true, message: "If an unverified account exists, a new verification email will be sent." });
     }
 
+    assertEmailDeliveryReady(req);
     const token = createAuthToken();
     credential.verificationTokenHash = hashAuthToken(token);
     credential.verificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
@@ -453,6 +484,7 @@ export function createStandaloneAuthHandlers({ User, requireUser, send, bodyOf, 
     const credential = await Credential.findOne({ emailNormalized: email, emailVerifiedAt: { $ne: null } });
     if (!credential) return send(res, 200, { ok: true, message: "If an account exists for that address, a reset link will be sent." });
 
+    assertEmailDeliveryReady(req);
     const token = createAuthToken();
     credential.resetTokenHash = hashAuthToken(token);
     credential.resetExpiresAt = new Date(Date.now() + 60 * 60 * 1000);
