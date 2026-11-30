@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { createRateLimiter, isSameOrigin } from "./security.js";
 
 const ENV_KEYS = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "VERCEL", "NODE_ENV"];
-function withCleanRateLimitEnv(callback) {
+async function withCleanRateLimitEnv(callback) {
   const previous = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
   for (const key of ENV_KEYS) delete process.env[key];
-  try { return callback(); } finally {
+  try { return await callback(); } finally {
     for (const key of ENV_KEYS) {
       if (previous[key] === undefined) delete process.env[key];
       else process.env[key] = previous[key];
