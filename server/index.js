@@ -3,14 +3,13 @@ import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import { createStandaloneAuthHandlers } from "./standalone-auth.js";
 import * as validation from "./validation.js";
-import { createRateLimiter, isSameOrigin } from "./security.js";
+import { createMongoRateLimitStore, createRateLimiter, isSameOrigin } from "./security.js";
 import { createSharePassword, verifySharePassword } from "./share-security.js";
 import { scheduleReview } from "./review-scheduler.js";
 
 const { normalizePaste, normalizeShareExpiry, normalizeShareViewLimit, shareViewLimitReached, validateImportBatch, LANGUAGES } = validation;
 const Schema = mongoose.Schema;
 const SESSION_COOKIE = "paste_session";
-const rateLimit = createRateLimiter();
 const MUTATING_METHODS = new Set(["POST", "PATCH", "DELETE"]);
 
 const userSchema = new Schema({ tokenVersion: { type: Number, default: 0 } }, {
@@ -92,6 +91,15 @@ const IntegrationTicket = mongoose.models.IntegrationTicket || mongoose.model("I
 const Folder = mongoose.models.PasteFolder || mongoose.model("PasteFolder", folderSchema);
 const CodePaste = mongoose.models.CodePaste || mongoose.model("CodePaste", pasteSchema);
 
+const rateLimitBucketSchema = new Schema({
+  key: { type: String, required: true, unique: true },
+  count: { type: Number, required: true, min: 1 },
+  expiresAt: { type: Date, required: true }
+}, { collection: "rate_limit_buckets", versionKey: false });
+rateLimitBucketSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+const RateLimitBucket = mongoose.models.RateLimitBucket ||
+  mongoose.model("RateLimitBucket", rateLimitBucketSchema);
+
 let connectionPromise;
 async function connect() {
   if (!process.env.MONGODB_URI) {
@@ -107,6 +115,13 @@ async function connect() {
   }
   await connectionPromise;
 }
+
+const rateLimit = createRateLimiter({
+  sharedStore: createMongoRateLimitStore({
+    model: RateLimitBucket,
+    connect
+  })
+});
 
 function send(res, status, payload) {
   res.setHeader("Cache-Control", "no-store");
