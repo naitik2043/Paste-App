@@ -302,6 +302,8 @@ Set the following values in `.env`:
 | `PUBLIC_APP_URL` | Production email flows | Canonical HTTPS origin used to create verification and reset links. |
 | `RESEND_API_KEY` | Email flows | Active Resend API key with email-sending access. |
 | `RESEND_FROM_EMAIL` | Email flows | A verified-domain sender for real users; `Paste Vault <onboarding@resend.dev>` is for testing only and can send only to your Resend account email. |
+| `UPSTASH_REDIS_REST_URL` | Optional production hardening | HTTPS Upstash Redis REST endpoint for shared atomic mutation rate limits. |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional production hardening | Server-only Upstash standard REST token; never expose it to the browser. |
 
 Generate a unique session secret:
 
@@ -330,7 +332,7 @@ vercel dev
 
 Configure the environment variables before testing authenticated or database-backed features. In local development without Resend credentials, the application provides development-only verification/reset links; this fallback is disabled in production.
 
-For account-linking behavior and the production email setup, see [AUTH_SETUP.md](AUTH_SETUP.md).
+For account-linking behavior and the production email setup, see [AUTH_SETUP.md](AUTH_SETUP.md). For the index, rate-limit and release runbooks, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Quality checks
 
@@ -362,6 +364,29 @@ npm run smoke:production -- https://paste-app-wine.vercel.app
 
 The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, malformed authentication requests, same-origin enforcement, and robots rules. It deliberately does not create accounts, change data, send email, or replace a controlled authenticated account journey.
 
+### Authenticated API journey
+
+Use a dedicated verified test account against a Vercel preview deployment:
+
+```bash
+E2E_BASE_URL=https://your-preview.example \
+E2E_TEST_EMAIL=your-e2e-account@example.com \
+E2E_TEST_PASSWORD='your-test-password' \
+npm run test:e2e:auth
+```
+
+The journey signs in, checks session persistence, creates and cleans up a temporary collection and solution, checks editing and revision history, records a DSA review, and verifies the library, analytics, revision queue, export and logout paths. It is an API-level authenticated journey, not a browser-driven visual test. See [docs/OPERATIONS.md](docs/OPERATIONS.md) before running it.
+
+### MongoDB index verification
+
+After the index changes are deployed to the intended environment, run the idempotent index command with that environment's `MONGODB_URI`:
+
+```bash
+npm run indexes:ensure
+```
+
+The command creates or verifies owner-scoped compound indexes and does not drop existing indexes. Review index usage and query plans before removing any older index.
+
 ## Deployment
 
 Paste Vault is configured for Vercel.
@@ -374,7 +399,7 @@ Paste Vault is configured for Vercel.
 6. When enabling LeetMetric SSO, configure both applications to use the same trusted user identity database and verify the one-time ticket issuer/exchange flow.
 7. Test registration, login, snippet ownership, sharing policies, import/export, analytics, and direct navigation to nested routes.
 
-The public product pages are indexable. Authentication pages, private workspace pages, analytics, comparison pages, and unlisted share pages are configured to stay out of search indexes.
+The public product pages are indexable. Authentication pages, private workspace pages, analytics, comparison and review pages, and unlisted share pages are configured to stay out of search indexes.
 
 ## Security and privacy
 
