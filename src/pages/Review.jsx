@@ -79,7 +79,7 @@ export default function Review() {
       ) : (
         <div className="review-empty-state">
           <CheckCircle2 size={28} />
-          <h2>You're all caught up.</h2>
+          <h2>You&apos;re all caught up.</h2>
           <p>Save more DSA solutions or come back when your next revision is due. Newly saved solutions enter the queue automatically.</p>
           <Link className="primary-button" to="/pastes">Open snippet library</Link>
         </div>
