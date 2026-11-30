@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRateLimiter, isSameOrigin } from "./security.js";
+import { createMongoRateLimitStore, createRateLimiter, isSameOrigin } from "./security.js";
 
 const ENV_KEYS = ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "VERCEL", "NODE_ENV"];
 async function withCleanRateLimitEnv(callback) {
@@ -155,6 +155,96 @@ test("rejects a partial Upstash configuration instead of silently degrading", as
   delete process.env.NODE_ENV;
   try {
     assert.equal((await createRateLimiter()({ headers: {} }, { key: "auth", limit: 2, windowMs: 1000 })).unavailable, true);
+  } finally {
+    for (const [key, value] of Object.entries({
+      UPSTASH_REDIS_REST_URL: previous.url,
+      UPSTASH_REDIS_REST_TOKEN: previous.token,
+      VERCEL: previous.vercel,
+      NODE_ENV: previous.nodeEnv
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
+test("uses an atomic MongoDB update pipeline for a shared rate-limit bucket", async () => {
+  let connected = false;
+  let captured;
+  const store = createMongoRateLimitStore({
+    connect: async () => { connected = true; },
+    model: {
+      findOneAndUpdate(filter, pipeline, options) {
+        captured = { filter, pipeline, options };
+        return { lean: async () => ({ count: 4, expiresAt: new Date(70_000) }) };
+      }
+    }
+  });
+  const result = await store.consume(
+    { headers: { "x-forwarded-for": "203.0.113.12" } },
+    { key: "auth-login", limit: 3, windowMs: 60_000, now: 10_000 }
+  );
+
+  assert.equal(connected, true);
+  assert.equal(captured.options.upsert, true);
+  assert.equal(captured.options.new, true);
+  assert.equal(captured.filter.key.startsWith("auth-login:"), true);
+  assert.equal(captured.filter.key.includes("203.0.113.12"), false);
+  assert.equal(captured.pipeline[0].$set.count.$cond[0].$gt[0], "$expiresAt");
+  assert.deepEqual(result, { allowed: false, retryAfterSeconds: 60 });
+});
+
+test("retries a concurrent MongoDB rate-limit bucket insert after duplicate-key conflict", async () => {
+  const calls = [];
+  const store = createMongoRateLimitStore({
+    connect: async () => {},
+    model: {
+      findOneAndUpdate(filter, pipeline, options) {
+        calls.push({ filter, pipeline, options });
+        return {
+          lean: async () => {
+            if (calls.length === 1) {
+              const error = new Error("duplicate key");
+              error.code = 11000;
+              throw error;
+            }
+            return { count: 1, expiresAt: new Date(50_000) };
+          }
+        };
+      }
+    }
+  });
+
+  const result = await store.consume(
+    { headers: { "x-forwarded-for": "203.0.113.13" } },
+    { key: "auth-register", limit: 5, windowMs: 60_000, now: 10_000 }
+  );
+
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].options.upsert, true);
+  assert.equal(calls[1].options.upsert, false);
+  assert.deepEqual(result, { allowed: true, retryAfterSeconds: 0 });
+});
+
+test("fails closed instead of falling back to memory when the shared MongoDB store fails", async () => {
+  const previous = {
+    url: process.env.UPSTASH_REDIS_REST_URL,
+    token: process.env.UPSTASH_REDIS_REST_TOKEN,
+    vercel: process.env.VERCEL,
+    nodeEnv: process.env.NODE_ENV
+  };
+  delete process.env.UPSTASH_REDIS_REST_URL;
+  delete process.env.UPSTASH_REDIS_REST_TOKEN;
+  delete process.env.VERCEL;
+  delete process.env.NODE_ENV;
+  try {
+    const limiter = createRateLimiter({
+      sharedStore: { consume: async () => { throw new Error("MongoDB unavailable"); } }
+    });
+    assert.deepEqual(
+      await limiter({ headers: {} }, { key: "auth-login", limit: 3, windowMs: 60_000 }),
+      { allowed: false, retryAfterSeconds: 1, unavailable: true }
+    );
   } finally {
     for (const [key, value] of Object.entries({
       UPSTASH_REDIS_REST_URL: previous.url,
