@@ -302,8 +302,8 @@ Set the following values in `.env`:
 | `PUBLIC_APP_URL` | Production email flows | Canonical HTTPS origin used to create verification and reset links. |
 | `RESEND_API_KEY` | Email flows | Active Resend API key with email-sending access. |
 | `RESEND_FROM_EMAIL` | Email flows | A verified-domain sender for real users; `Paste Vault <onboarding@resend.dev>` is for testing only and can send only to your Resend account email. |
-| `UPSTASH_REDIS_REST_URL` | Optional production hardening | HTTPS Upstash Redis REST endpoint for shared atomic mutation rate limits. |
-| `UPSTASH_REDIS_REST_TOKEN` | Optional production hardening | Server-only Upstash standard REST token; never expose it to the browser. |
+| `UPSTASH_REDIS_REST_URL` | Optional override | HTTPS Upstash Redis REST endpoint. MongoDB already supplies shared rate limits by default. |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional override | Server-only Upstash standard REST token; configure it together with the URL. |
 
 Generate a unique session secret:
 
@@ -352,7 +352,7 @@ npm run check
 
 The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
 
-Current test files cover route utilities, local and distributed rate limiting, same-origin request security, spaced-repetition scheduling, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
+Current test files cover route utilities, local, MongoDB-shared and Upstash rate limiting, same-origin request security, spaced-repetition scheduling, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
 
 ### Production smoke test
 

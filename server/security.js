@@ -101,7 +101,69 @@ export function isSameOrigin(req) {
   }
 }
 
-export function createRateLimiter({ maxBuckets = 5000, fetchImpl } = {}) {
+/**
+ * Shared MongoDB fixed-window limiter. Each action/client pair is represented
+ * by a hashed key and incremented with one atomic findOneAndUpdate pipeline.
+ * The caller supplies connect() so serverless instances reuse the app's
+ * existing MongoDB connection rather than maintaining a second connection.
+ */
+export function createMongoRateLimitStore({ model, connect }) {
+  if (!model || typeof model.findOneAndUpdate !== "function" || typeof connect !== "function") {
+    throw new TypeError("A MongoDB rate-limit model and connection function are required.");
+  }
+
+  return {
+    async consume(req, { key, limit, windowMs, now = Date.now() }) {
+      await connect();
+      const bucketKey = key + ":" + createHash("sha256").update(clientAddress(req)).digest("hex");
+      const currentTime = new Date(now);
+      const nextExpiry = new Date(now + windowMs);
+      const activeWindow = { $gt: ["$expiresAt", currentTime] };
+      const updatePipeline = [{
+        $set: {
+          count: {
+            $cond: [
+              activeWindow,
+              { $add: [{ $ifNull: ["$count", 0] }, 1] },
+              1
+            ]
+          },
+          expiresAt: { $cond: [activeWindow, "$expiresAt", nextExpiry] }
+        }
+      }];
+      const options = { upsert: true, new: true, setDefaultsOnInsert: false };
+
+      let bucket;
+      try {
+        bucket = await model.findOneAndUpdate({ key: bucketKey }, updatePipeline, options).lean();
+      } catch (error) {
+        // Two instances can race to create the first bucket. The unique key
+        // resolves that race; retry once as an update against the winning row.
+        if (Number(error?.code) !== 11000) throw error;
+        bucket = await model.findOneAndUpdate(
+          { key: bucketKey },
+          updatePipeline,
+          { ...options, upsert: false }
+        ).lean();
+      }
+
+      const count = Number(bucket?.count);
+      const expiresAt = new Date(bucket?.expiresAt);
+      if (!Number.isFinite(count) || Number.isNaN(expiresAt.getTime())) {
+        throw new Error("MongoDB returned an invalid shared rate-limit bucket.");
+      }
+
+      return {
+        allowed: count <= limit,
+        retryAfterSeconds: count <= limit
+          ? 0
+          : Math.max(1, Math.ceil((expiresAt.getTime() - now) / 1000))
+      };
+    }
+  };
+}
+
+export function createRateLimiter({ maxBuckets = 5000, fetchImpl, sharedStore } = {}) {
   const buckets = new Map();
   let warnedAboutLocalFallback = false;
 
@@ -116,6 +178,15 @@ export function createRateLimiter({ maxBuckets = 5000, fetchImpl } = {}) {
 
     if (url && token) {
       return distributedRateLimit(fetchImpl || globalThis.fetch, url, token, req, options);
+    }
+
+    if (sharedStore) {
+      try {
+        return await sharedStore.consume(req, options);
+      } catch {
+        // A configured shared store must never silently degrade to per-instance counters.
+        return { allowed: false, retryAfterSeconds: 1, unavailable: true };
+      }
     }
 
     if (isProduction && !warnedAboutLocalFallback) {

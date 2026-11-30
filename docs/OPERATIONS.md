@@ -16,23 +16,22 @@ Never place production values in this repository or in frontend-exposed variable
 
 ### Distributed mutation rate limiting
 
-The application supports Upstash Redis over HTTPS, which is suitable for serverless runtimes.
+Production mutation requests use a shared MongoDB fixed-window counter by default. It reuses the required `MONGODB_URI`, so no extra infrastructure or secret is needed.
 
-Configure both variables on the server:
+Each bucket key combines the rate-limit action and a SHA-256 hash of the client address. The address itself is not persisted. An atomic MongoDB update pipeline increments the counter, and a TTL index on `expiresAt` removes expired buckets. A duplicate-key race when two serverless instances create the same first bucket is retried as an update against the winning row.
 
-- `UPSTASH_REDIS_REST_URL`: HTTPS REST endpoint from the Upstash database console.
-- `UPSTASH_REDIS_REST_TOKEN`: standard server-side REST token. Never use a read-only token for writes and never expose this value to the browser.
+Optional Redis override:
 
-The limiter sends an atomic Redis Lua `EVAL` operation that increments a per-action, per-client counter and sets a fixed-window TTL on first use.
+- `UPSTASH_REDIS_REST_URL`: HTTPS Upstash REST endpoint.
+- `UPSTASH_REDIS_REST_TOKEN`: server-side write-capable REST token.
 
-Behavior:
+Configure both variables to use Redis in place of MongoDB. A partial Redis configuration or an unavailable chosen shared store rejects mutating requests with HTTP 503 and a short `Retry-After`. The production API never silently falls back to per-instance memory when a shared store has been selected.
 
-- Both variables present and Redis healthy: use the shared atomic counter.
-- Both variables present but Redis fails, times out or returns an invalid response: reject mutating requests with HTTP 503 and a short `Retry-After`.
-- Only one variable present: reject mutating requests with HTTP 503.
-- Neither variable present: retain the per-instance in-memory limiter. In production this emits a structured degraded-mode warning; the limit is not shared between serverless instances.
+The `rate_limit_buckets` collection requires:
+- `{ key: 1 }` unique
+- `{ expiresAt: 1 }` TTL with `expireAfterSeconds: 0`
 
-Setting the variables is a separate operational change. This branch does not configure Vercel and must not be treated as distributed protection until the values are configured and a deployment is verified.
+These indexes are included in `npm run indexes:ensure`. See the MongoDB index section below before running it against production.
 
 ## MongoDB indexes
 
@@ -53,6 +52,8 @@ The command creates or verifies these indexes:
 - `code_pastes: { userId: 1, category: 1, problemTitle: 1, language: 1 }`
 - `code_pastes: { userId: 1, category: 1, reviewDueAt: 1 }`
 - `paste_folders: { userId: 1, nameKey: 1 }` (unique)
+- `rate_limit_buckets: { key: 1 }` (unique)
+- `rate_limit_buckets: { expiresAt: 1 }` (TTL, `expireAfterSeconds: 0`)
 
 The script does not drop existing indexes. Review current index usage and query plans before removing redundant indexes. Use representative data and `explain("executionStats")` to confirm an index improves the intended query; indexes have write and storage costs.
 

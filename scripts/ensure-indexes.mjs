@@ -31,6 +31,16 @@ const indexes = [
     key: { userId: 1, category: 1, reviewDueAt: 1 }
   },
   {
+    collection: "rate_limit_buckets",
+    key: { key: 1 },
+    options: { unique: true }
+  },
+  {
+    collection: "rate_limit_buckets",
+    key: { expiresAt: 1 },
+    options: { expireAfterSeconds: 0 }
+  },
+  {
     collection: "paste_folders",
     key: { userId: 1, nameKey: 1 },
     options: { unique: true }
@@ -49,7 +59,7 @@ try {
     console.log("INDEX", index.collection, createdName);
   }
 
-  for (const collectionName of ["code_pastes", "paste_folders"]) {
+  for (const collectionName of ["code_pastes", "paste_folders", "rate_limit_buckets"]) {
     const existing = await mongoose.connection.collection(collectionName).indexes();
     console.log("VERIFIED", collectionName, existing.map(({ name, key }) => ({ name, key })));
   }
