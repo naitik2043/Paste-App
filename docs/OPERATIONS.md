@@ -51,7 +51,7 @@ The command creates or verifies these indexes:
 - `code_pastes: { userId: 1, folderId: 1, updatedAt: -1 }`
 - `code_pastes: { userId: 1, language: 1, updatedAt: -1 }`
 - `code_pastes: { userId: 1, category: 1, problemTitle: 1, language: 1 }`
-- `code_pastes: { userId: 1, reviewDueAt: 1, category: 1 }`
+- `code_pastes: { userId: 1, category: 1, reviewDueAt: 1 }`
 - `paste_folders: { userId: 1, nameKey: 1 }` (unique)
 
 The script does not drop existing indexes. Review current index usage and query plans before removing redundant indexes. Use representative data and `explain("executionStats")` to confirm an index improves the intended query; indexes have write and storage costs.
