@@ -13,7 +13,8 @@
     "check:frontend": "node --check shared/languages.js && node --check src/data/languages.js && node --check src/utils/launchTicket.js && node --check src/utils/secretDetection.js && node --check src/utils/downloadSnippet.js",
     "check:api": "node --check server/index.js && node --check server/routes.js && node --check server/route-utils.js && node --check api/index.js && node --check server/validation.js && node --check server/share-security.js && node --check server/standalone-auth.js",
     "check": "npm run lint && npm run check:frontend && npm run check:api && npm test && npm run build",
-    "smoke:production": "node scripts/production-smoke.mjs"
+    "smoke:production": "node scripts/production-smoke.mjs",
+    "test:e2e:auth": "node scripts/authenticated-e2e.mjs"
   },
   "dependencies": {
     "highlight.js": "^11.11.1",
