@@ -1,0 +1,43 @@
+name: Refresh dependency lock
+
+on:
+  push:
+    branches: [fix/dependency-security-audit]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: paste-vault-dependency-lock
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Rebuild and verify dependency lock (Node.js 26)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.x
+          cache: npm
+      - name: Verify Node.js runtime
+        run: node -e "if (process.versions.node.split('.')[0] !== '26') process.exit(1); console.log(process.version)"
+      - name: Resolve patched dependency tree
+        run: |
+          npm install --ignore-scripts --no-audit --no-fund
+          npm audit fix --ignore-scripts
+          npm audit --audit-level=high
+      - name: Verify clean lockfile installation
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Run lint, tests and production build
+        run: npm run check
+      - name: Commit generated lockfile and remove this one-time workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git rm .github/workflows/refresh-dependency-lock.yml
+          git commit -m "chore(deps): refresh audited dependency lockfile"
+          git push origin HEAD:fix/dependency-security-audit
