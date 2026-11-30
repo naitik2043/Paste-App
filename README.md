@@ -436,10 +436,12 @@ Paste-App/
 │   └── languages.js           # Canonical browser/API language catalog
 ├── server/
 │   ├── index.js               # Shared API handler and MongoDB models
+│   ├── review-scheduler.js    # SM-2-inspired revision interval calculation
 │   ├── standalone-auth.js     # Standalone authentication flows
 │   ├── validation.js          # Server-side input and policy validation
 │   ├── security.js            # Same-origin checks and optional Upstash rate limiting
-│   └── share-security.js      # Share-password hashing and verification
+│   ├── share-security.js      # Share-password hashing and verification
+      # Share-password hashing and verification
 ├── src/
 │   ├── components/            # Shared UI and application shell
 │   ├── context/               # Session provider and hooks
@@ -452,10 +454,12 @@ Paste-App/
 ├── .github/
 │   ├── workflows/quality.yml  # CI quality gate
 │   └── dependabot.yml         # Dependency update configuration
-├── AUTH_SETUP.md              # Authentication and account-linking setup\n├── docs/                      # Product roadmap and operations runbooks
+├── AUTH_SETUP.md              # Authentication and account-linking setup
+├── docs/                      # Product roadmap and operations runbooks
 ├── CONTRIBUTING.md            # Contribution guidelines
 ├── SECURITY.md                # Vulnerability reporting policy
 ├── .env.example               # Environment variable template
+├── scripts/                   # Smoke, authenticated journey and index utilities
 ├── package.json
 ├── vercel.json
 └── README.md
