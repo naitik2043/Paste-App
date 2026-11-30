@@ -68,7 +68,7 @@ export default function Review() {
                   <span className="review-due"><CalendarClock size={13} /> {formatDueDate(item.review?.dueAt)}</span>
                 </div>
                 <h3>{item.problemTitle || item.title}</h3>
-                <p>{item.topic || "DSA solution"}{item.approach ? " · " + item.approach.slice(0, 150) : ""}</p>
+                <p>{item.topic || "DSA solution"} · Open the solution and test your recall.</p>
                 <small>{item.review?.repetitions ? item.review.repetitions + " successful review step(s)" : "First revision · build your recall"}</small>
               </div>
               <Link className="primary-button review-open-button" to={"/pastes/" + encodeURIComponent(item.id)}>Open & review</Link>
