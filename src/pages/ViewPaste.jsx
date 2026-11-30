@@ -34,6 +34,7 @@ export default function ViewPaste() {
   const [paste, setPaste] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reviewSaving, setReviewSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -75,6 +76,27 @@ export default function ViewPaste() {
       })
       .catch((error) => toast.error(error.message));
   }, []);
+
+  async function submitReview(rating) {
+    setReviewSaving(true);
+    try {
+      const response = await fetch("/api/pastes/" + encodeURIComponent(id) + "/review", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ rating })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Unable to save this review.");
+      setPaste(result.paste);
+      const due = new Date(result.review.reviewDueAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      toast.success("Review saved. Next revision: " + due + ".");
+    } catch (error) {
+      toast.error(error.message || "Unable to save this review.");
+    } finally {
+      setReviewSaving(false);
+    }
+  }
 
   function downloadCode() {
     try {
@@ -361,6 +383,26 @@ export default function ViewPaste() {
               {paste.difficulty && <span className={"difficulty-pill " + paste.difficulty.toLowerCase()}>{paste.difficulty}</span>}
               {paste.problemUrl && <a href={paste.problemUrl} target="_blank" rel="noreferrer">Open problem <ExternalLink size={13} /></a>}
             </div>
+          )}
+          {paste.category === "solution" && (
+            <section className="review-card" aria-label="Spaced repetition review">
+              <div className="review-card-heading">
+                <div><p className="eyebrow">SPACED REPETITION</p><h2>How well did you recall this solution?</h2></div>
+                <span>{paste.review?.status === "review" ? "In review cycle" : paste.review?.status === "learning" ? "Learning" : "New solution"}</span>
+              </div>
+              <p>Rate your recall after attempting to explain or reproduce the approach without looking at the code. Your next review date will adjust automatically.</p>
+              <div className="review-rating-actions">
+                <button type="button" onClick={() => submitReview("again")} disabled={reviewSaving}>Again <small>Forgot it</small></button>
+                <button type="button" onClick={() => submitReview("hard")} disabled={reviewSaving}>Hard <small>Needed effort</small></button>
+                <button type="button" onClick={() => submitReview("good")} disabled={reviewSaving}>Good <small>Recalled it</small></button>
+                <button type="button" onClick={() => submitReview("easy")} disabled={reviewSaving}>Easy <small>Very clear</small></button>
+              </div>
+              <div className="review-card-footer">
+                <span>{paste.review?.lastReviewedAt ? "Last reviewed " + new Date(paste.review.lastReviewedAt).toLocaleDateString() : "Not reviewed yet"}</span>
+                <strong>{paste.review?.dueAt ? "Next due " + new Date(paste.review.dueAt).toLocaleDateString() : "Ready for first review"}</strong>
+              </div>
+              {reviewSaving && <small className="review-saving-status" role="status">Updating revision schedule…</small>}
+            </section>
           )}
           {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
             <section className="learning-notes" aria-label="Solution learning notes">
