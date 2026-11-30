@@ -124,6 +124,9 @@ const rateLimit = createRateLimiter({
 });
 
 function send(res, status, payload) {
+  // Set Node's response status explicitly so completion logs and platform
+  // request metadata reflect the same status returned to the client.
+  res.statusCode = status;
   res.setHeader("Cache-Control", "no-store");
   return res.status(status).json(payload);
 }
