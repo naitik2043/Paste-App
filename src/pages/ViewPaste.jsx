@@ -272,13 +272,16 @@ export default function ViewPaste() {
           </div>
         </div>
         <div className="detail-actions">
-          <button type="button" onClick={copyCode}><Clipboard size={15} /> Copy code</button>
-          <button type="button" onClick={downloadCode}><Download size={15} /> Download</button>
-          <button type="button" onClick={beginEditing}><Pencil size={15} /> Edit</button>
+          {!hideSolutionUntilRecall && (
+            <>
+              <button type="button" onClick={copyCode}><Clipboard size={15} /> Copy code</button>
+              <button type="button" onClick={downloadCode}><Download size={15} /> Download</button>
+              <button type="button" onClick={beginEditing}><Pencil size={15} /> Edit</button>
+            </>
+          )}
           <button type="button" onClick={() => update({ isPinned: !paste.isPinned }).then(() => toast.success("Pin updated.")).catch((error) => toast.error(error.message))}>
             <Pin size={15} /> {paste.isPinned ? "Unpin" : "Pin"}
           </button>
-          
           <button className="danger-action" type="button" onClick={remove}><Trash2 size={15} /> Delete</button>
         </div>
       </section>
