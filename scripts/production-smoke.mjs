@@ -86,57 +86,8 @@ for (const check of apiChecks) {
   }
 }
 
-const safeAuthRequests = [
-  {
-    name: "invalid login credentials",
-    path: "/api/auth/login",
-    body: { email: "not-an-email", password: "invalid" },
-    expected: 401
-  },
-  {
-    name: "invalid registration payload",
-    path: "/api/auth/register",
-    body: {},
-    expected: 400
-  },
-  {
-    name: "invalid verification token",
-    path: "/api/auth/verify",
-    body: { token: "invalid" },
-    expected: 400
-  },
-  {
-    name: "invalid password reset token",
-    path: "/api/auth/reset-password",
-    body: { token: "invalid", password: "this-is-not-a-real-password" },
-    expected: 400
-  },
-  {
-    name: "forgot-password generic invalid-email response",
-    path: "/api/auth/forgot-password",
-    body: { email: "invalid" },
-    expected: 200
-  },
-  {
-    name: "resend-verification generic invalid-email response",
-    path: "/api/auth/resend-verification",
-    body: { email: "invalid" },
-    expected: 200
-  }
-];
-
-for (const check of safeAuthRequests) {
-  try {
-    const { response } = await request(check.path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify(check.body)
-    });
-    add(check.name, response.status === check.expected, "HTTP " + response.status + ", expected " + check.expected);
-  } catch (error) {
-    add(check.name, false, error.message);
-  }
-}
+// Keep production smoke checks read-only. Invalid auth POSTs still consume
+// real IP-based rate-limit buckets, even when their payload is rejected.
 
 try {
   const { response } = await request("/api/auth/logout", {

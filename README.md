@@ -362,7 +362,7 @@ After a deployment, run the read-only HTTP smoke suite against the public applic
 npm run smoke:production -- https://paste-app-wine.vercel.app
 ```
 
-The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, malformed authentication requests, same-origin enforcement, and robots rules. It deliberately does not create accounts, change data, send email, or replace a controlled authenticated account journey.
+The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, HTTP method guards, same-origin enforcement, and robots rules. It avoids rate-limited authentication POSTs so repeated smoke runs do not consume real production IP quotas; its only mutation check is a cross-origin request rejected before the route handler. It does not create accounts, change user data, send email, or replace a controlled authenticated account journey.
 
 ### Authenticated API journey
 
