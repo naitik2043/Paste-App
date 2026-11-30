@@ -287,8 +287,8 @@ Set the following values in `.env`:
 | `MONGODB_URI` | Yes | MongoDB connection string. For LeetMetric SSO, use the trusted database containing the shared `users` collection. |
 | `JWT_SECRET` | Yes | Independent Paste Vault session secret (at least 32 characters). Do not reuse LeetMetric's JWT secret. |
 | `PUBLIC_APP_URL` | Production email flows | Canonical HTTPS origin used to create verification and reset links. |
-| `RESEND_API_KEY` | Production email flows | Resend API key for transactional email. |
-| `RESEND_FROM_EMAIL` | Production email flows | Sender identity on a domain verified in Resend. |
+| `RESEND_API_KEY` | Email flows | Active Resend API key with email-sending access. |
+| `RESEND_FROM_EMAIL` | Email flows | A verified-domain sender for real users; `Paste Vault <onboarding@resend.dev>` is for testing only and can send only to your Resend account email. |
 
 Generate a unique session secret:
 
