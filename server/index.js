@@ -517,6 +517,7 @@ async function sharePaste(req, res, shareId) {
   }
 
   const responsePaste = publicPaste(accessed, true);
+  delete responsePaste.review;
   delete responsePaste.folderId;
   delete responsePaste.hasSharePassword;
   delete responsePaste.shareViewLimit;
@@ -784,7 +785,10 @@ export default async function handler(req, res) {
   res.setHeader("X-Request-Id", requestId);
   const path = Array.isArray(req.query?.path) ? req.query.path : [req.query?.path];
   const parts = path.filter((part) => typeof part === "string" && part.length);
-  const routeName = parts.map((part) => mongoose.isValidObjectId(part) ? ":id" : part).join("/").slice(0, 120);
+  const routeName = parts.map((part, index) => {
+    if (index > 0 && ["pastes", "folders", "share"].includes(parts[0])) return ":id";
+    return part;
+  }).join("/").slice(0, 120);
 
   try {
     if (MUTATING_METHODS.has(req.method)) {
