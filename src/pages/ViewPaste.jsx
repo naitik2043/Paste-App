@@ -35,6 +35,7 @@ export default function ViewPaste() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [reviewSaving, setReviewSaving] = useState(false);
+  const [solutionRevealed, setSolutionRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -65,7 +66,7 @@ export default function ViewPaste() {
     }
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setSolutionRevealed(false); load(); }, [load]);
 
   useEffect(() => {
     fetch("/api/folders", { credentials: "same-origin" })
@@ -89,6 +90,7 @@ export default function ViewPaste() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Unable to save this review.");
       setPaste(result.paste);
+      setSolutionRevealed(true);
       const due = new Date(result.review.reviewDueAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
       toast.success("Review saved. Next revision: " + due + ".");
     } catch (error) {
@@ -252,6 +254,9 @@ export default function ViewPaste() {
   if (loading) return <div className="empty-panel">Loading your snippet…</div>;
   if (!paste) return <div className="empty-panel">Snippet not found.<p><Link to="/pastes">Return to library</Link></p></div>;
 
+  const reviewIsDue = paste.category === "solution" && (!paste.review?.dueAt || new Date(paste.review.dueAt).getTime() <= Date.now());
+  const hideSolutionUntilRecall = reviewIsDue && !solutionRevealed;
+
   return (
     <>
       <PageTitle title={paste.title} />
@@ -375,15 +380,6 @@ export default function ViewPaste() {
 
       <div className="detail-layout">
         <section className="detail-main">
-          <div className="code-toolbar"><span><i></i><i></i><i></i> <b>{paste.language}</b></span><button type="button" onClick={copyCode}><Clipboard size={14} /> Copy</button></div>
-          <CodeBlock code={paste.content} language={paste.language} />
-          {paste.problemTitle && (
-            <div className="problem-context">
-              <p className="eyebrow">LINKED LEETCODE PROBLEM</p><strong>{paste.problemTitle}</strong>
-              {paste.difficulty && <span className={"difficulty-pill " + paste.difficulty.toLowerCase()}>{paste.difficulty}</span>}
-              {paste.problemUrl && <a href={paste.problemUrl} target="_blank" rel="noreferrer">Open problem <ExternalLink size={13} /></a>}
-            </div>
-          )}
           {paste.category === "solution" && (
             <section className="review-card" aria-label="Spaced repetition review">
               <div className="review-card-heading">
@@ -403,6 +399,26 @@ export default function ViewPaste() {
               </div>
               {reviewSaving && <small className="review-saving-status" role="status">Updating revision schedule…</small>}
             </section>
+          )}
+          {hideSolutionUntilRecall ? (
+            <div className="review-hidden-solution">
+              <BrainCircuit size={22} />
+              <strong>Pause before opening the code.</strong>
+              <p>Try to reproduce the core idea, data structure and complexity from memory. Then rate how well you recalled it above.</p>
+              <button type="button" className="secondary-button" onClick={() => setSolutionRevealed(true)}>Reveal saved solution</button>
+            </div>
+          ) : (
+            <>
+              <div className="code-toolbar"><span><i></i><i></i><i></i> <b>{paste.language}</b></span><button type="button" onClick={copyCode}><Clipboard size={14} /> Copy</button></div>
+              <CodeBlock code={paste.content} language={paste.language} />
+            </>
+          )}
+          {paste.problemTitle && (
+            <div className="problem-context">
+              <p className="eyebrow">LINKED LEETCODE PROBLEM</p><strong>{paste.problemTitle}</strong>
+              {paste.difficulty && <span className={"difficulty-pill " + paste.difficulty.toLowerCase()}>{paste.difficulty}</span>}
+              {paste.problemUrl && <a href={paste.problemUrl} target="_blank" rel="noreferrer">Open problem <ExternalLink size={13} /></a>}
+            </div>
           )}
           {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
             <section className="learning-notes" aria-label="Solution learning notes">
