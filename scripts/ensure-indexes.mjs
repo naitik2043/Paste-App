@@ -28,7 +28,7 @@ const indexes = [
   },
   {
     collection: "code_pastes",
-    key: { userId: 1, reviewDueAt: 1, category: 1 }
+    key: { userId: 1, category: 1, reviewDueAt: 1 }
   },
   {
     collection: "paste_folders",
