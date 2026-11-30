@@ -14,7 +14,7 @@ Configure these server environment variables:
 - `PUBLIC_APP_URL`: canonical HTTPS application origin, for example `https://paste-app.example.com`.
 - `RESEND_API_KEY`: Resend API key.
 - `RESEND_FROM_EMAIL`: sender address on a domain verified in Resend.
-- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (optional): HTTPS Upstash Redis endpoint and server-only standard REST token for shared mutation rate limiting. Configure both or neither.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (optional): HTTPS Upstash Redis endpoint and server-only standard REST token. These override the default shared MongoDB rate limiter; configure both or neither.
 
 Set `PUBLIC_APP_URL` explicitly in production. Verification and password-reset URLs are built from this canonical origin rather than trusting request Host headers.
 
@@ -38,7 +38,11 @@ Without Resend credentials, the local development environment logs development-o
 
 ## Rate limiting
 
-When both Upstash variables are configured, mutation rate limits use an atomic Redis Lua counter shared across serverless instances. If the configured store is unavailable, mutating requests fail closed with HTTP 503; a partial configuration also fails closed. When neither variable is set, the application uses its existing per-instance in-memory fallback, which is not distributed and is not sufficient as the only production abuse control. See [docs/OPERATIONS.md](docs/OPERATIONS.md) for setup and validation.
+Production mutation endpoints use a shared, atomic MongoDB fixed-window limiter by default. The `rate_limit_buckets` collection stores only a hashed action/client key, count and expiry; a TTL index removes expired buckets. It reuses the configured `MONGODB_URI`, so no additional service or required environment variable is needed.
+
+Optionally, configure both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use Upstash Redis instead. A partial Redis configuration or an unavailable selected shared store fails closed with HTTP 503; the API does not silently fall back to per-instance memory. See [docs/OPERATIONS.md](docs/OPERATIONS.md) for the index and operational details.
+
+`npm run indexes:ensure` creates/verifies the required MongoDB indexes, including the unique rate-limit bucket key and expiry TTL index. Run this after deploying the schema/index change to the intended database.
 
 ## Account linking model
 
