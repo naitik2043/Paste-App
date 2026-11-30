@@ -423,19 +423,23 @@ export default function ViewPaste() {
               {paste.problemUrl && <a href={paste.problemUrl} target="_blank" rel="noreferrer">Open problem <ExternalLink size={13} /></a>}
             </div>
           )}
-          {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
-            <section className="learning-notes" aria-label="Solution learning notes">
-              <p className="eyebrow">THE THINKING BEHIND THE CODE</p>
-              {paste.approach && <div><h3>Approach & intuition</h3><p>{paste.approach}</p></div>}
-              {(paste.timeComplexity || paste.spaceComplexity) && <div className="complexity-row">
-                {paste.timeComplexity && <span><small>TIME</small><strong>{paste.timeComplexity}</strong></span>}
-                {paste.spaceComplexity && <span><small>SPACE</small><strong>{paste.spaceComplexity}</strong></span>}
-              </div>}
-              {paste.keyTakeaway && <div><h3>Key takeaway & edge cases</h3><p>{paste.keyTakeaway}</p></div>}
-            </section>
+          {!hideSolutionUntilRecall && (
+            <>
+              {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
+                <section className="learning-notes" aria-label="Solution learning notes">
+                  <p className="eyebrow">THE THINKING BEHIND THE CODE</p>
+                  {paste.approach && <div><h3>Approach & intuition</h3><p>{paste.approach}</p></div>}
+                  {(paste.timeComplexity || paste.spaceComplexity) && <div className="complexity-row">
+                    {paste.timeComplexity && <span><small>TIME</small><strong>{paste.timeComplexity}</strong></span>}
+                    {paste.spaceComplexity && <span><small>SPACE</small><strong>{paste.spaceComplexity}</strong></span>}
+                  </div>}
+                  {paste.keyTakeaway && <div><h3>Key takeaway & edge cases</h3><p>{paste.keyTakeaway}</p></div>}
+                </section>
+              )}
+              {paste.tags?.length > 0 && <div className="tag-row detail-tags">{paste.tags.map((tag) => <span key={tag}># {tag}</span>)}</div>}
+              {paste.topic && <p className="topic-note">Pattern / topic: <strong>{paste.topic}</strong></p>}
+            </>
           )}
-          {paste.tags?.length > 0 && <div className="tag-row detail-tags">{paste.tags.map((tag) => <span key={tag}># {tag}</span>)}</div>}
-          {paste.topic && <p className="topic-note">Pattern / topic: <strong>{paste.topic}</strong></p>}
         </section>
         <aside className="history-panel">
           <button className="history-toggle" type="button" onClick={() => setShowHistory(!showHistory)}><History size={16} /> Version history <span>{paste.historyCount}</span></button>
