@@ -85,7 +85,7 @@ pasteSchema.index({ userId: 1, isPinned: -1, updatedAt: -1 });
 pasteSchema.index({ userId: 1, folderId: 1, updatedAt: -1 });
 pasteSchema.index({ userId: 1, language: 1, updatedAt: -1 });
 pasteSchema.index({ userId: 1, category: 1, problemTitle: 1, language: 1 });
-pasteSchema.index({ userId: 1, reviewDueAt: 1, category: 1 });
+pasteSchema.index({ userId: 1, category: 1, reviewDueAt: 1 });
 
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 const IntegrationTicket = mongoose.models.IntegrationTicket || mongoose.model("IntegrationTicket", ticketSchema);
@@ -590,7 +590,6 @@ async function reviewQueue(req, res) {
     category: "solution",
     $or: [
       { reviewDueAt: null },
-      { reviewDueAt: { $exists: false } },
       { reviewDueAt: { $lte: now } }
     ]
   };
@@ -786,7 +785,7 @@ export default async function handler(req, res) {
   const path = Array.isArray(req.query?.path) ? req.query.path : [req.query?.path];
   const parts = path.filter((part) => typeof part === "string" && part.length);
   const routeName = parts.map((part, index) => {
-    if (index > 0 && ["pastes", "folders", "share"].includes(parts[0])) return ":id";
+    if (index === 1 && ["pastes", "folders", "share"].includes(parts[0])) return ":id";
     return part;
   }).join("/").slice(0, 120);
 
