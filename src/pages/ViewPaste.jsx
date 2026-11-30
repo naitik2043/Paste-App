@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Clipboard, Download, ExternalLink, History, Link2, Pencil, Pin, RotateCcw, Share2, Trash2, Save, X } from "lucide-react";
+import { ArrowLeft, BrainCircuit, Clipboard, Download, ExternalLink, History, Link2, Pencil, Pin, RotateCcw, Share2, Trash2, Save, X } from "lucide-react";
 import toast from "react-hot-toast";
 import CodeBlock from "../components/CodeBlock";
 import PageTitle from "../components/PageTitle";
