@@ -36,16 +36,21 @@ Paste Vault works as a standalone application and can also connect to **[LeetMet
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td align="center"><strong>Workspace dashboard</strong></td>
-    <td align="center"><strong>Snippet details</strong></td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="Dashboard.png" alt="Paste Vault workspace dashboard" /></td>
-    <td width="50%"><img src="Paste%20View.png" alt="Paste Vault snippet detail view" /></td>
-  </tr>
-</table>
+<p align="center">
+  <strong>Developer workspace</strong>
+</p>
+
+<p align="center">
+  <img src="Dashboard.png" alt="Paste Vault workspace dashboard showing saved snippets and workspace navigation" width="100%" />
+</p>
+
+<p align="center">
+  <strong>Snippet details and code view</strong>
+</p>
+
+<p align="center">
+  <img src="Paste%20View.png" alt="Paste Vault snippet detail view with code content and saved problem context" width="100%" />
+</p>
 
 ## Product capabilities
 
