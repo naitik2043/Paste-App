@@ -127,6 +127,7 @@ function send(res, status, payload) {
   // Set Node's response status explicitly so completion logs and platform
   // request metadata reflect the same status returned to the client.
   res.statusCode = status;
+  res.__pasteVaultStatus = status;
   res.setHeader("Cache-Control", "no-store");
   return res.status(status).json(payload);
 }
@@ -878,7 +879,7 @@ export default async function handler(req, res) {
       requestId,
       route: routeName,
       method: req.method,
-      status: Number(res.statusCode) || 500,
+      status: Number(res.__pasteVaultStatus ?? res.statusCode) || 500,
       durationMs: Date.now() - requestStartedAt
     }));
   }
