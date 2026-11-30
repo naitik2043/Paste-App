@@ -829,3 +829,7 @@ html:not(.dark) .mobile-nav-toggle {background:#fff;border-color:#dce4ef;color:#
 .review-card-footer strong{color:#a9c5f6}
 .review-saving-status{display:block;margin-top:10px;color:#9fc0ff}
 @media(max-width:680px){.review-intro{padding:22px}.review-intro-icon{width:54px;height:54px;border-radius:15px}.review-summary-grid{grid-template-columns:1fr;gap:9px}.review-summary-grid article{padding:14px}.review-queue-card{align-items:flex-start;flex-direction:column}.review-open-button{width:100%;justify-content:center}.review-rating-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.review-card-footer{flex-direction:column}}
+
+.review-hidden-solution{display:flex;flex-direction:column;align-items:center;gap:10px;padding:42px 20px;margin:12px 0 20px;border:1px dashed rgba(132,170,235,.45);border-radius:13px;background:rgba(42,67,105,.13);color:#9fc0ff;text-align:center}
+.review-hidden-solution strong{font-size:14px;color:var(--primary-text,#e5edf8)}
+.review-hidden-solution p{max-width:520px;margin:0;color:var(--muted-text,#94a3b8);font-size:11px;line-height:1.7}
