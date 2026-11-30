@@ -438,7 +438,7 @@ Paste-App/
 │   ├── index.js               # Shared API handler and MongoDB models
 │   ├── standalone-auth.js     # Standalone authentication flows
 │   ├── validation.js          # Server-side input and policy validation
-│   ├── security.js            # Same-origin checks and in-process rate limiting
+│   ├── security.js            # Same-origin checks and optional Upstash rate limiting
 │   └── share-security.js      # Share-password hashing and verification
 ├── src/
 │   ├── components/            # Shared UI and application shell
