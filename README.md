@@ -11,7 +11,7 @@
   <a href="https://github.com/naitik2043/Paste-App/actions/workflows/quality.yml"><img alt="Quality workflow" src="https://github.com/naitik2043/Paste-App/actions/workflows/quality.yml/badge.svg?branch=master" /></a>
   <img alt="Node.js 26" src="https://img.shields.io/badge/Node.js-26.x-339933?logo=node.js&logoColor=white" />
   <img alt="React 18" src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=20232A" />
-  <img alt="Vite 5" src="https://img.shields.io/badge/Vite-5-646CFF?logo=vite&logoColor=white" />
+  <img alt="Vite 7" src="https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white" />
   <a href="LICENSE"><img alt="MIT License" src="https://img.shields.io/badge/License-MIT-2ea44f.svg" /></a>
 </p>
 
@@ -150,7 +150,7 @@ The backup does not include revision history, share passwords, or active share t
 
 | Layer | Technology |
 | --- | --- |
-| Frontend | React 18, Vite 5, React Router |
+| Frontend | React 18, Vite 7, React Router |
 | UI and styling | Tailwind CSS, custom responsive CSS, Lucide icons |
 | Code rendering | Highlight.js |
 | Client state | React Context and component state |
@@ -350,7 +350,7 @@ Or run the complete local quality gate:
 npm run check
 ```
 
-The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
+The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the committed lockfile with `npm ci` and audits the full dependency tree for high-severity vulnerabilities.
 
 Current test files cover route utilities, local, MongoDB-shared and Upstash rate limiting, same-origin request security, spaced-repetition scheduling, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
 
@@ -401,6 +401,23 @@ Paste Vault is configured for Vercel.
 
 The public product pages are indexable. Authentication pages, private workspace pages, analytics, comparison and review pages, and unlisted share pages are configured to stay out of search indexes.
 
+## Production verification (2026-11-30)
+
+The following is a dated verification snapshot for the deployed `master` revision:
+
+| Check | Result |
+| --- | --- |
+| Production application | [paste-app-wine.vercel.app](https://paste-app-wine.vercel.app/) |
+| Vercel deployment | `READY` |
+| Production source revision | `0ce8af906885c2dae918cefa94dc95b2901571f9` |
+| GitHub Actions quality gate | Passed on Node.js 26; dependency audit, lint, syntax checks, test suite and production build completed successfully |
+| Production HTTP smoke suite | 48/48 checks passed |
+| Latest aggregated runtime-error scan | No runtime errors in the latest one-hour window |
+
+**Test scope:** the production smoke suite validates public/protected route responses, API routing, security headers and unauthenticated access controls. It is deliberately non-destructive: it does not create accounts, modify user data or send email. It is not a substitute for a dedicated-account authenticated API journey or browser-based accessibility and cross-browser testing. The authenticated journey is available through `npm run test:e2e:auth` and requires a dedicated verified test account.
+
+**Email readiness:** a Resend testing sender can be restricted to the Resend account's own email address. To deliver verification and password-reset messages to general users, configure a sender address on a domain verified in Resend and send a real test message before public onboarding.
+
 ## Security and privacy
 
 Paste Vault includes several security controls:
@@ -419,7 +436,7 @@ Paste Vault includes several security controls:
 
 - The secret-warning feature is a client-side heuristic. It is not a complete secrets scanner and cannot guarantee that credentials will be detected.
 - An unlisted URL is a bearer link, not an authenticated private workspace session. Share it only with people you trust.
-- Without Upstash credentials, mutation rate limits fall back to per-instance memory and are not distributed across serverless instances. Configure both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use the atomic Redis-backed limiter. If the distributed store is configured but unavailable, mutating requests fail closed with HTTP 503. Rate limiting is not a substitute for infrastructure-level abuse protection.
+- Production mutation requests use an atomic MongoDB-backed shared counter by default, reusing the application's existing database connection; no additional rate-limit service is required. Configure both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` only when opting into the Upstash Redis override. A partial Upstash configuration or an unavailable selected shared store fails closed with HTTP 503. The production application does not silently fall back to per-instance memory. Rate limiting is not a substitute for infrastructure-level abuse protection.
 - Paste Vault does not currently provide end-to-end encryption for stored snippets.
 - Do not use the service to store passwords, private keys, production credentials, or other secrets.
 
@@ -439,7 +456,7 @@ Paste-App/
 │   ├── review-scheduler.js    # SM-2-inspired revision interval calculation
 │   ├── standalone-auth.js     # Standalone authentication flows
 │   ├── validation.js          # Server-side input and policy validation
-│   ├── security.js            # Same-origin checks and optional Upstash rate limiting
+│   ├── security.js            # Same-origin checks, MongoDB shared limits and optional Upstash override
 │   ├── share-security.js      # Share-password hashing and verification
 ├── src/
 │   ├── components/            # Shared UI and application shell
