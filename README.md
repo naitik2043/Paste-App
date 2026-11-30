@@ -441,7 +441,6 @@ Paste-App/
 │   ├── validation.js          # Server-side input and policy validation
 │   ├── security.js            # Same-origin checks and optional Upstash rate limiting
 │   ├── share-security.js      # Share-password hashing and verification
-      # Share-password hashing and verification
 ├── src/
 │   ├── components/            # Shared UI and application shell
 │   ├── context/               # Session provider and hooks
