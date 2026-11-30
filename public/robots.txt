@@ -17,3 +17,4 @@ Disallow: /reset-password
 Sitemap: https://paste-app-wine.vercel.app/sitemap.xml
 Disallow: /analytics
 Disallow: /compare
+Disallow: /review

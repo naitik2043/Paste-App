@@ -104,6 +104,16 @@ The authenticated **Analytics** page summarizes data already saved in the curren
 
 Analytics are derived from the user's Paste Vault records. They are not LeetCode profile statistics and do not imply that a problem was accepted on an external platform.
 
+### Spaced-repetition revision planner
+
+- New DSA solutions enter a personal review queue automatically.
+- Review a solution after attempting to recall its approach without looking at the implementation.
+- Rate recall as Again, Hard, Good, or Easy.
+- Schedule the next review using an SM-2-inspired interval and bounded ease factor.
+- Track the due queue, reviews completed today, last review date, and next due date.
+
+The scheduler is a planning aid, not a validated measure of learning or mastery. It only schedules saved entries whose category is `solution`; it does not infer correctness or execute code.
+
 ### Controlled sharing
 
 - Create an unlisted, read-only link when a snippet needs to be shared.
@@ -213,6 +223,7 @@ Snippet and folder queries are scoped to the authenticated user. The server chec
 | `/pastes` | Searchable library, collections, filters, and JSON backup |
 | `/pastes/:id` | Snippet details, editing, sharing, and version history |
 | `/analytics` | DSA and workspace analytics |
+| `/review` | Spaced-repetition revision planner |
 | `/compare` | Cross-language solution comparison |
 | `/profile` | Developer profile and workspace activity |
 | `/settings` | Sign-in methods, password, theme, and privacy settings |
@@ -243,6 +254,8 @@ All endpoints are served under `/api`. Protected endpoints require the Paste Vau
 | `GET, POST` | `/api/folders` | List or create collections |
 | `PATCH, DELETE` | `/api/folders/:id` | Rename or delete a collection |
 | `GET` | `/api/stats` | Read workspace and DSA analytics |
+| `GET` | `/api/reviews` | List due saved DSA solutions and review totals |
+| `POST` | `/api/pastes/:id/review` | Record recall rating and schedule the next review |
 | `GET` | `/api/export` | Export a paginated JSON backup |
 | `POST` | `/api/import` | Import a validated batch of snippets |
 | `GET, POST` | `/api/share/:shareId` | Read a shared snippet or submit its password |
@@ -289,6 +302,8 @@ Set the following values in `.env`:
 | `PUBLIC_APP_URL` | Production email flows | Canonical HTTPS origin used to create verification and reset links. |
 | `RESEND_API_KEY` | Email flows | Active Resend API key with email-sending access. |
 | `RESEND_FROM_EMAIL` | Email flows | A verified-domain sender for real users; `Paste Vault <onboarding@resend.dev>` is for testing only and can send only to your Resend account email. |
+| `UPSTASH_REDIS_REST_URL` | Optional production hardening | HTTPS Upstash Redis REST endpoint for shared atomic mutation rate limits. |
+| `UPSTASH_REDIS_REST_TOKEN` | Optional production hardening | Server-only Upstash standard REST token; never expose it to the browser. |
 
 Generate a unique session secret:
 
@@ -317,7 +332,7 @@ vercel dev
 
 Configure the environment variables before testing authenticated or database-backed features. In local development without Resend credentials, the application provides development-only verification/reset links; this fallback is disabled in production.
 
-For account-linking behavior and the production email setup, see [AUTH_SETUP.md](AUTH_SETUP.md).
+For account-linking behavior and the production email setup, see [AUTH_SETUP.md](AUTH_SETUP.md). For the index, rate-limit and release runbooks, see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Quality checks
 
@@ -337,7 +352,7 @@ npm run check
 
 The quality gate runs ESLint, frontend utility syntax checks, API/server syntax checks, a regression test that enforces the single Vercel API function entry point, the Node.js test suite, and a production Vite build. GitHub Actions additionally installs the lockfile with `npm ci` and audits production dependencies for high-severity vulnerabilities.
 
-Current test files cover route utilities, request security, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
+Current test files cover route utilities, local and distributed rate limiting, same-origin request security, spaced-repetition scheduling, share-password security, standalone authentication, email-delivery configuration, validation, language catalog behavior, downloads, SSO launch-ticket handling, and client-side secret-warning heuristics.
 
 ### Production smoke test
 
@@ -347,7 +362,30 @@ After a deployment, run the read-only HTTP smoke suite against the public applic
 npm run smoke:production -- https://paste-app-wine.vercel.app
 ```
 
-The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, malformed authentication requests, same-origin enforcement, and robots rules. It deliberately does not create accounts, change data, send email, or replace a controlled authenticated end-to-end test.
+The script checks public and protected SPA routes, security and indexing headers, API route rewrites, unauthenticated access controls, malformed authentication requests, same-origin enforcement, and robots rules. It deliberately does not create accounts, change data, send email, or replace a controlled authenticated account journey.
+
+### Authenticated API journey
+
+Use a dedicated verified test account against a Vercel preview deployment:
+
+```bash
+E2E_BASE_URL=https://your-preview.example \
+E2E_TEST_EMAIL=your-e2e-account@example.com \
+E2E_TEST_PASSWORD='your-test-password' \
+npm run test:e2e:auth
+```
+
+The journey signs in, checks session persistence, creates and cleans up a temporary collection and solution, checks editing and revision history, records a DSA review, and verifies the library, analytics, revision queue, export and logout paths. It is an API-level authenticated journey, not a browser-driven visual test. See [docs/OPERATIONS.md](docs/OPERATIONS.md) before running it.
+
+### MongoDB index verification
+
+After the index changes are deployed to the intended environment, run the idempotent index command with that environment's `MONGODB_URI`:
+
+```bash
+npm run indexes:ensure
+```
+
+The command creates or verifies owner-scoped compound indexes and does not drop existing indexes. Review index usage and query plans before removing any older index.
 
 ## Deployment
 
@@ -361,7 +399,7 @@ Paste Vault is configured for Vercel.
 6. When enabling LeetMetric SSO, configure both applications to use the same trusted user identity database and verify the one-time ticket issuer/exchange flow.
 7. Test registration, login, snippet ownership, sharing policies, import/export, analytics, and direct navigation to nested routes.
 
-The public product pages are indexable. Authentication pages, private workspace pages, analytics, comparison pages, and unlisted share pages are configured to stay out of search indexes.
+The public product pages are indexable. Authentication pages, private workspace pages, analytics, comparison and review pages, and unlisted share pages are configured to stay out of search indexes.
 
 ## Security and privacy
 
@@ -381,7 +419,7 @@ Paste Vault includes several security controls:
 
 - The secret-warning feature is a client-side heuristic. It is not a complete secrets scanner and cannot guarantee that credentials will be detected.
 - An unlisted URL is a bearer link, not an authenticated private workspace session. Share it only with people you trust.
-- The current rate limiter stores counters in process memory. It is not a distributed rate limiter or a substitute for infrastructure-level abuse protection.
+- Without Upstash credentials, mutation rate limits fall back to per-instance memory and are not distributed across serverless instances. Configure both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to use the atomic Redis-backed limiter. If the distributed store is configured but unavailable, mutating requests fail closed with HTTP 503. Rate limiting is not a substitute for infrastructure-level abuse protection.
 - Paste Vault does not currently provide end-to-end encryption for stored snippets.
 - Do not use the service to store passwords, private keys, production credentials, or other secrets.
 
@@ -398,10 +436,11 @@ Paste-App/
 │   └── languages.js           # Canonical browser/API language catalog
 ├── server/
 │   ├── index.js               # Shared API handler and MongoDB models
+│   ├── review-scheduler.js    # SM-2-inspired revision interval calculation
 │   ├── standalone-auth.js     # Standalone authentication flows
 │   ├── validation.js          # Server-side input and policy validation
-│   ├── security.js            # Same-origin checks and in-process rate limiting
-│   └── share-security.js      # Share-password hashing and verification
+│   ├── security.js            # Same-origin checks and optional Upstash rate limiting
+│   ├── share-security.js      # Share-password hashing and verification
 ├── src/
 │   ├── components/            # Shared UI and application shell
 │   ├── context/               # Session provider and hooks
@@ -415,9 +454,11 @@ Paste-App/
 │   ├── workflows/quality.yml  # CI quality gate
 │   └── dependabot.yml         # Dependency update configuration
 ├── AUTH_SETUP.md              # Authentication and account-linking setup
+├── docs/                      # Product roadmap and operations runbooks
 ├── CONTRIBUTING.md            # Contribution guidelines
 ├── SECURITY.md                # Vulnerability reporting policy
 ├── .env.example               # Environment variable template
+├── scripts/                   # Smoke, authenticated journey and index utilities
 ├── package.json
 ├── vercel.json
 └── README.md

@@ -22,6 +22,7 @@ const ForgotPassword = lazy(() => import("./pages/ForgotPassword.jsx"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword.jsx"));
 const NotFound = lazy(() => import("./pages/NotFound.jsx"));
 const Analytics = lazy(() => import("./pages/Analytics.jsx"));
+const Review = lazy(() => import("./pages/Review.jsx"));
 const Compare = lazy(() => import("./pages/Compare.jsx"));
 
 function LoadingScreen() {
@@ -78,6 +79,7 @@ const router = createBrowserRouter([
       { path: "/dashboard", element: <Home /> },
       { path: "/pastes", element: <Paste /> },
       { path: "/analytics", element: <Analytics /> },
+      { path: "/review", element: <Review /> },
       { path: "/compare", element: <Compare /> },
       { path: "/pastes/:id", element: <ViewPaste /> },
       { path: "/profile", element: <Profile /> },

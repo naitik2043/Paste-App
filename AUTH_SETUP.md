@@ -14,6 +14,7 @@ Configure these server environment variables:
 - `PUBLIC_APP_URL`: canonical HTTPS application origin, for example `https://paste-app.example.com`.
 - `RESEND_API_KEY`: Resend API key.
 - `RESEND_FROM_EMAIL`: sender address on a domain verified in Resend.
+- `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` (optional): HTTPS Upstash Redis endpoint and server-only standard REST token for shared mutation rate limiting. Configure both or neither.
 
 Set `PUBLIC_APP_URL` explicitly in production. Verification and password-reset URLs are built from this canonical origin rather than trusting request Host headers.
 
@@ -34,6 +35,10 @@ Create a Resend API key with email-sending access and configure it as `RESEND_AP
 Send a test email before opening registration publicly. Verification links expire after 24 hours; password-reset links expire after one hour. Both tokens are single-use and only their SHA-256 digests are stored in MongoDB.
 
 Without Resend credentials, the local development environment logs development-only action links. The development fallback is disabled in production. Production registration, account linking, verification resends, and password-reset requests now check the sender configuration and canonical HTTPS origin before creating credentials or rotating one-time tokens. This prevents incomplete email settings from creating accounts that cannot receive their verification link. A provider-side delivery failure can still occur after a credential or token is prepared; after fixing the sender configuration, an unverified account can request a fresh verification link.
+
+## Rate limiting
+
+When both Upstash variables are configured, mutation rate limits use an atomic Redis Lua counter shared across serverless instances. If the configured store is unavailable, mutating requests fail closed with HTTP 503; a partial configuration also fails closed. When neither variable is set, the application uses its existing per-instance in-memory fallback, which is not distributed and is not sufficient as the only production abuse control. See [docs/OPERATIONS.md](docs/OPERATIONS.md) for setup and validation.
 
 ## Account linking model
 

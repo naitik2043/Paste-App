@@ -5,6 +5,7 @@ import { createStandaloneAuthHandlers } from "./standalone-auth.js";
 import * as validation from "./validation.js";
 import { createRateLimiter, isSameOrigin } from "./security.js";
 import { createSharePassword, verifySharePassword } from "./share-security.js";
+import { scheduleReview } from "./review-scheduler.js";
 
 const { normalizePaste, normalizeShareExpiry, normalizeShareViewLimit, shareViewLimitReached, validateImportBatch, LANGUAGES } = validation;
 const Schema = mongoose.Schema;
@@ -22,7 +23,7 @@ const ticketSchema = new Schema({
   expiresAt: { type: Date, required: true, expires: 0 }
 }, { collection: "integration_tickets", timestamps: true, versionKey: false });
 const folderSchema = new Schema({
-  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  userId: { type: Schema.Types.ObjectId, required: true },
   name: { type: String, required: true, trim: true, maxlength: 40 },
   nameKey: { type: String, required: true },
   color: { type: String, default: "blue", enum: ["blue", "violet", "green", "amber", "rose", "slate"] }
@@ -47,7 +48,7 @@ const revisionSchema = new Schema({
   changedAt: { type: Date, required: true }
 }, { _id: false });
 const pasteSchema = new Schema({
-  userId: { type: Schema.Types.ObjectId, required: true, index: true },
+  userId: { type: Schema.Types.ObjectId, required: true },
   title: { type: String, required: true, trim: true, maxlength: 100 },
   content: { type: String, required: true, maxlength: 1048576 },
   language: { type: String, default: "text", maxlength: 30 },
@@ -68,13 +69,23 @@ const pasteSchema = new Schema({
   shareViewCount: { type: Number, default: 0, min: 0 },
   sharePasswordSalt: { type: String, default: "" },
   sharePasswordHash: { type: String, default: "" },
-  folderId: { type: Schema.Types.ObjectId, default: null, index: true },
+  folderId: { type: Schema.Types.ObjectId, default: null },
   isPinned: { type: Boolean, default: false },
+  reviewStatus: { type: String, enum: ["new", "learning", "review"], default: "new" },
+  reviewDueAt: { type: Date, default: null },
+  reviewIntervalDays: { type: Number, default: 0, min: 0 },
+  reviewRepetitions: { type: Number, default: 0, min: 0 },
+  reviewEaseFactor: { type: Number, default: 2.5, min: 1.3, max: 3.5 },
+  lastReviewedAt: { type: Date, default: null },
   viewCount: { type: Number, default: 0 },
   history: { type: [revisionSchema], default: [] }
 }, { collection: "code_pastes", timestamps: true, versionKey: false });
 pasteSchema.index({ userId: 1, updatedAt: -1 });
 pasteSchema.index({ userId: 1, isPinned: -1, updatedAt: -1 });
+pasteSchema.index({ userId: 1, folderId: 1, updatedAt: -1 });
+pasteSchema.index({ userId: 1, language: 1, updatedAt: -1 });
+pasteSchema.index({ userId: 1, category: 1, problemTitle: 1, language: 1 });
+pasteSchema.index({ userId: 1, category: 1, reviewDueAt: 1 });
 
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 const IntegrationTicket = mongoose.models.IntegrationTicket || mongoose.model("IntegrationTicket", ticketSchema);
@@ -228,7 +239,16 @@ function publicPaste(paste, includeContent) {
     hasSharePassword: Boolean(paste.sharePasswordHash),
     folderId: paste.folderId ? String(paste.folderId) : "",
     isPinned: Boolean(paste.isPinned), viewCount: Number(paste.viewCount || 0),
-    historyCount: (paste.history || []).length, createdAt: paste.createdAt, updatedAt: paste.updatedAt
+    historyCount: (paste.history || []).length,
+    review: {
+      status: paste.reviewStatus || "new",
+      dueAt: paste.reviewDueAt || null,
+      intervalDays: Number(paste.reviewIntervalDays || 0),
+      repetitions: Number(paste.reviewRepetitions || 0),
+      easeFactor: Number(paste.reviewEaseFactor || 2.5),
+      lastReviewedAt: paste.lastReviewedAt || null
+    },
+    createdAt: paste.createdAt, updatedAt: paste.updatedAt
   };
   if (includeContent) {
     result.content = paste.content;
@@ -497,6 +517,7 @@ async function sharePaste(req, res, shareId) {
   }
 
   const responsePaste = publicPaste(accessed, true);
+  delete responsePaste.review;
   delete responsePaste.folderId;
   delete responsePaste.hasSharePassword;
   delete responsePaste.shareViewLimit;
@@ -556,6 +577,58 @@ async function folderItem(req, res, id) {
     return send(res, 200, { ok: true, unfiledCount: await CodePaste.countDocuments({ userId: user._id, folderId: null }) });
   }
   return send(res, 405, { error: "Method not allowed." });
+}
+
+async function reviewQueue(req, res) {
+  if (req.method !== "GET") return send(res, 405, { error: "Method not allowed." });
+  const user = await requireUser(req);
+  if (!user) return send(res, 401, { error: "Sign in to Paste Vault to access your review queue." });
+
+  const now = new Date();
+  const filter = {
+    userId: user._id,
+    category: "solution",
+    $or: [
+      { reviewDueAt: null },
+      { reviewDueAt: { $lte: now } }
+    ]
+  };
+  const [items, total, reviewedToday] = await Promise.all([
+    CodePaste.find(filter).sort({ reviewDueAt: 1, updatedAt: -1 }).limit(50).lean(),
+    CodePaste.countDocuments(filter),
+    CodePaste.countDocuments({
+      userId: user._id,
+      category: "solution",
+      lastReviewedAt: { $gte: new Date(now.getFullYear(), now.getMonth(), now.getDate()) }
+    })
+  ]);
+
+  return send(res, 200, {
+    reviews: items.map((item) => publicPaste(item, false)),
+    summary: { due: total, returned: items.length, reviewedToday }
+  });
+}
+
+async function reviewPaste(req, res, id) {
+  if (req.method !== "POST") return send(res, 405, { error: "Method not allowed." });
+  const user = await requireUser(req);
+  if (!user) return send(res, 401, { error: "Sign in to Paste Vault to review a solution." });
+  if (!mongoose.isValidObjectId(id)) return send(res, 400, { error: "Invalid snippet identifier." });
+
+  const paste = await CodePaste.findOne({ _id: id, userId: user._id });
+  if (!paste) return send(res, 404, { error: "Snippet not found." });
+  if (paste.category !== "solution") {
+    return send(res, 409, { error: "Only saved DSA solutions can be added to the revision schedule." });
+  }
+
+  try {
+    const next = scheduleReview(paste, bodyOf(req).rating);
+    Object.assign(paste, next);
+    await paste.save();
+    return send(res, 200, { paste: publicPaste(paste, false), review: next });
+  } catch (error) {
+    return send(res, Number(error.status) || 400, { error: error.message || "Unable to schedule this review." });
+  }
 }
 
 async function exportVault(req, res) {
@@ -706,32 +779,43 @@ async function stats(req, res) {
   });
 }
 export default async function handler(req, res) {
+  const requestStartedAt = Date.now();
+  const requestId = String(req.headers?.["x-vercel-id"] || req.headers?.["x-request-id"] || crypto.randomUUID()).slice(0, 128);
+  res.setHeader("X-Request-Id", requestId);
   const path = Array.isArray(req.query?.path) ? req.query.path : [req.query?.path];
   const parts = path.filter((part) => typeof part === "string" && part.length);
-
-  if (MUTATING_METHODS.has(req.method)) {
-    if (!isSameOrigin(req)) return send(res, 403, { error: "Request origin could not be verified." });
-    const isTicketExchange = parts.join("/") === "auth/exchange";
-    const isSharePasswordAttempt = parts[0] === "share" && req.method === "POST";
-    const isImportRequest = parts.join("/") === "import";
-    const authAction = parts[0] === "auth" ? parts[1] : "";
-    const authLimits = {
-      register: 5, "link-email": 3, login: 10, verify: 10,
-      "resend-verification": 3, "forgot-password": 5, "reset-password": 5
-    };
-    const isStandaloneAuth = Object.prototype.hasOwnProperty.call(authLimits, authAction);
-    const quota = rateLimit(req, {
-      key: isTicketExchange ? "ticket-exchange" : isStandaloneAuth ? "auth-" + authAction : isSharePasswordAttempt ? "share-password" : isImportRequest ? "vault-import" : "vault-mutation",
-      limit: isTicketExchange ? 8 : isStandaloneAuth ? authLimits[authAction] : isSharePasswordAttempt ? 8 : isImportRequest ? 700 : 120,
-      windowMs: isTicketExchange || isStandaloneAuth || isSharePasswordAttempt || isImportRequest ? 15 * 60 * 1000 : 60 * 1000
-    });
-    if (!quota.allowed) {
-      res.setHeader("Retry-After", String(quota.retryAfterSeconds));
-      return send(res, 429, { error: "Too many requests. Please wait and try again." });
-    }
-  }
+  const routeName = parts.map((part, index) => {
+    if (index === 1 && ["pastes", "folders", "share"].includes(parts[0])) return ":id";
+    return part;
+  }).join("/").slice(0, 120);
 
   try {
+    if (MUTATING_METHODS.has(req.method)) {
+      if (!isSameOrigin(req)) return send(res, 403, { error: "Request origin could not be verified." });
+      const isTicketExchange = parts.join("/") === "auth/exchange";
+      const isSharePasswordAttempt = parts[0] === "share" && req.method === "POST";
+      const isImportRequest = parts.join("/") === "import";
+      const authAction = parts[0] === "auth" ? parts[1] : "";
+      const authLimits = {
+        register: 5, "link-email": 3, login: 10, verify: 10,
+        "resend-verification": 3, "forgot-password": 5, "reset-password": 5
+      };
+      const isStandaloneAuth = Object.prototype.hasOwnProperty.call(authLimits, authAction);
+      const quota = await rateLimit(req, {
+        key: isTicketExchange ? "ticket-exchange" : isStandaloneAuth ? "auth-" + authAction : isSharePasswordAttempt ? "share-password" : isImportRequest ? "vault-import" : "vault-mutation",
+        limit: isTicketExchange ? 8 : isStandaloneAuth ? authLimits[authAction] : isSharePasswordAttempt ? 8 : isImportRequest ? 700 : 120,
+        windowMs: isTicketExchange || isStandaloneAuth || isSharePasswordAttempt || isImportRequest ? 15 * 60 * 1000 : 60 * 1000
+      });
+      if (quota.unavailable) {
+        res.setHeader("Retry-After", String(quota.retryAfterSeconds));
+        return send(res, 503, { error: "Request protection is temporarily unavailable. Please retry shortly." });
+      }
+      if (!quota.allowed) {
+        res.setHeader("Retry-After", String(quota.retryAfterSeconds));
+        return send(res, 429, { error: "Too many requests. Please wait and try again." });
+      }
+    }
+
     await connect();
     if (parts.join("/") === "auth/exchange") return authExchange(req, res);
     if (parts.join("/") === "auth/me") return authMe(req, res);
@@ -746,8 +830,10 @@ export default async function handler(req, res) {
     if (parts.join("/") === "auth/profile") return standaloneAuth.updateProfile(req, res);
     if (parts.join("/") === "auth/password") return standaloneAuth.updatePassword(req, res);
     if (parts.join("/") === "pastes") return pasteCollection(req, res);
+    if (parts.length === 3 && parts[0] === "pastes" && parts[2] === "review") return reviewPaste(req, res, parts[1]);
     if (parts.length === 2 && parts[0] === "pastes") return pasteItem(req, res, parts[1], "");
     if (parts.length === 3 && parts[0] === "pastes" && parts[2] === "restore") return pasteItem(req, res, parts[1], "restore");
+    if (parts.join("/") === "reviews") return reviewQueue(req, res);
     if (parts.join("/") === "stats") return stats(req, res);
     if (parts.join("/") === "folders") return folderCollection(req, res);
     if (parts.length === 2 && parts[0] === "folders") return folderItem(req, res, parts[1]);
@@ -756,9 +842,26 @@ export default async function handler(req, res) {
     if (parts.length === 2 && parts[0] === "share") return sharePaste(req, res, parts[1]);
     return send(res, 404, { error: "API route not found." });
   } catch (error) {
-    console.error("paste_vault_api_error", error.name || "UnknownError");
-    return send(res, Number(error.status) || 500, {
-      error: Number(error.status) === 503 ? error.message : "Paste Vault could not complete this request. Please try again."
+    const status = Number(error.status) || 500;
+    console.error(JSON.stringify({
+      event: "api.request.error",
+      requestId,
+      route: routeName,
+      method: req.method,
+      status,
+      errorName: error.name || "UnknownError"
+    }));
+    return send(res, status, {
+      error: status === 503 ? error.message : "Paste Vault could not complete this request. Please try again."
     });
+  } finally {
+    console.info(JSON.stringify({
+      event: "api.request.completed",
+      requestId,
+      route: routeName,
+      method: req.method,
+      status: Number(res.statusCode) || 500,
+      durationMs: Date.now() - requestStartedAt
+    }));
   }
 }

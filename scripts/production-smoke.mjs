@@ -28,7 +28,7 @@ const publicAndProtectedPages = [
   "/", "/about", "/help", "/privacy", "/terms",
   "/login", "/signup", "/verify-email", "/forgot-password", "/reset-password",
   "/dashboard", "/pastes", "/pastes/000000000000000000000000",
-  "/analytics", "/compare", "/profile", "/settings",
+  "/analytics", "/compare", "/review", "/profile", "/settings",
   "/share/paste-vault-smoke-check"
 ];
 
@@ -46,7 +46,7 @@ for (const path of publicAndProtectedPages) {
     const noindexPaths = new Set([
       "/login", "/signup", "/verify-email", "/forgot-password", "/reset-password",
       "/dashboard", "/pastes", "/pastes/000000000000000000000000",
-      "/analytics", "/compare", "/profile", "/settings",
+      "/analytics", "/compare", "/review", "/profile", "/settings",
       "/share/paste-vault-smoke-check"
     ]);
     if (noindexPaths.has(path)) {
@@ -72,6 +72,7 @@ const apiChecks = [
   { name: "folder collection protected", method: "GET", path: "/api/folders", expected: 401 },
   { name: "folder item protected", method: "GET", path: "/api/folders/000000000000000000000000", expected: 401 },
   { name: "analytics endpoint protected", method: "GET", path: "/api/stats", expected: 401 },
+  { name: "revision queue protected", method: "GET", path: "/api/reviews", expected: 401 },
   { name: "export endpoint protected", method: "GET", path: "/api/export", expected: 401 },
   { name: "invalid share token", method: "GET", path: "/api/share/paste-vault-smoke-check", expected: 404 }
 ];

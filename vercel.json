@@ -72,6 +72,10 @@
     {
       "source": "/share/:shareId",
       "destination": "/index.html"
+    },
+    {
+      "source": "/review",
+      "destination": "/index.html"
     }
   ],
   "headers": [
@@ -103,7 +107,10 @@
     {
       "source": "/api/:path*",
       "headers": [
-        { "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
       ]
     },
     {
@@ -207,6 +214,15 @@
     },
     {
       "source": "/analytics",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
+      "source": "/review",
       "headers": [
         {
           "key": "X-Robots-Tag",

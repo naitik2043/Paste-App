@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Clipboard, Download, ExternalLink, History, Link2, Pencil, Pin, RotateCcw, Share2, Trash2, Save, X } from "lucide-react";
+import { ArrowLeft, BrainCircuit, Clipboard, Download, ExternalLink, History, Link2, Pencil, Pin, RotateCcw, Share2, Trash2, Save, X } from "lucide-react";
 import toast from "react-hot-toast";
 import CodeBlock from "../components/CodeBlock";
 import PageTitle from "../components/PageTitle";
@@ -34,6 +34,8 @@ export default function ViewPaste() {
   const [paste, setPaste] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const [solutionRevealed, setSolutionRevealed] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
@@ -64,7 +66,7 @@ export default function ViewPaste() {
     }
   }, [id]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setSolutionRevealed(false); load(); }, [load]);
 
   useEffect(() => {
     fetch("/api/folders", { credentials: "same-origin" })
@@ -75,6 +77,28 @@ export default function ViewPaste() {
       })
       .catch((error) => toast.error(error.message));
   }, []);
+
+  async function submitReview(rating) {
+    setReviewSaving(true);
+    try {
+      const response = await fetch("/api/pastes/" + encodeURIComponent(id) + "/review", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ rating })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "Unable to save this review.");
+      setPaste(result.paste);
+      setSolutionRevealed(true);
+      const due = new Date(result.review.reviewDueAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      toast.success("Review saved. Next revision: " + due + ".");
+    } catch (error) {
+      toast.error(error.message || "Unable to save this review.");
+    } finally {
+      setReviewSaving(false);
+    }
+  }
 
   function downloadCode() {
     try {
@@ -230,6 +254,9 @@ export default function ViewPaste() {
   if (loading) return <div className="empty-panel">Loading your snippet…</div>;
   if (!paste) return <div className="empty-panel">Snippet not found.<p><Link to="/pastes">Return to library</Link></p></div>;
 
+  const reviewIsDue = paste.category === "solution" && (!paste.review?.dueAt || new Date(paste.review.dueAt).getTime() <= Date.now());
+  const hideSolutionUntilRecall = reviewIsDue && !solutionRevealed;
+
   return (
     <>
       <PageTitle title={paste.title} />
@@ -245,13 +272,16 @@ export default function ViewPaste() {
           </div>
         </div>
         <div className="detail-actions">
-          <button type="button" onClick={copyCode}><Clipboard size={15} /> Copy code</button>
-          <button type="button" onClick={downloadCode}><Download size={15} /> Download</button>
-          <button type="button" onClick={beginEditing}><Pencil size={15} /> Edit</button>
+          {!hideSolutionUntilRecall && (
+            <>
+              <button type="button" onClick={copyCode}><Clipboard size={15} /> Copy code</button>
+              <button type="button" onClick={downloadCode}><Download size={15} /> Download</button>
+              <button type="button" onClick={beginEditing}><Pencil size={15} /> Edit</button>
+            </>
+          )}
           <button type="button" onClick={() => update({ isPinned: !paste.isPinned }).then(() => toast.success("Pin updated.")).catch((error) => toast.error(error.message))}>
             <Pin size={15} /> {paste.isPinned ? "Unpin" : "Pin"}
           </button>
-          
           <button className="danger-action" type="button" onClick={remove}><Trash2 size={15} /> Delete</button>
         </div>
       </section>
@@ -353,8 +383,39 @@ export default function ViewPaste() {
 
       <div className="detail-layout">
         <section className="detail-main">
-          <div className="code-toolbar"><span><i></i><i></i><i></i> <b>{paste.language}</b></span><button type="button" onClick={copyCode}><Clipboard size={14} /> Copy</button></div>
-          <CodeBlock code={paste.content} language={paste.language} />
+          {paste.category === "solution" && (
+            <section className="review-card" aria-label="Spaced repetition review">
+              <div className="review-card-heading">
+                <div><p className="eyebrow">SPACED REPETITION</p><h2>How well did you recall this solution?</h2></div>
+                <span>{paste.review?.status === "review" ? "In review cycle" : paste.review?.status === "learning" ? "Learning" : "New solution"}</span>
+              </div>
+              <p>Rate your recall after attempting to explain or reproduce the approach without looking at the code. Your next review date will adjust automatically.</p>
+              <div className="review-rating-actions">
+                <button type="button" onClick={() => submitReview("again")} disabled={reviewSaving}>Again <small>Forgot it</small></button>
+                <button type="button" onClick={() => submitReview("hard")} disabled={reviewSaving}>Hard <small>Needed effort</small></button>
+                <button type="button" onClick={() => submitReview("good")} disabled={reviewSaving}>Good <small>Recalled it</small></button>
+                <button type="button" onClick={() => submitReview("easy")} disabled={reviewSaving}>Easy <small>Very clear</small></button>
+              </div>
+              <div className="review-card-footer">
+                <span>{paste.review?.lastReviewedAt ? "Last reviewed " + new Date(paste.review.lastReviewedAt).toLocaleDateString() : "Not reviewed yet"}</span>
+                <strong>{paste.review?.dueAt ? "Next due " + new Date(paste.review.dueAt).toLocaleDateString() : "Ready for first review"}</strong>
+              </div>
+              {reviewSaving && <small className="review-saving-status" role="status">Updating revision schedule…</small>}
+            </section>
+          )}
+          {hideSolutionUntilRecall ? (
+            <div className="review-hidden-solution">
+              <BrainCircuit size={22} />
+              <strong>Pause before opening the code.</strong>
+              <p>Try to reproduce the core idea, data structure and complexity from memory. Then rate how well you recalled it above.</p>
+              <button type="button" className="secondary-button" onClick={() => setSolutionRevealed(true)}>Reveal saved solution</button>
+            </div>
+          ) : (
+            <>
+              <div className="code-toolbar"><span><i></i><i></i><i></i> <b>{paste.language}</b></span><button type="button" onClick={copyCode}><Clipboard size={14} /> Copy</button></div>
+              <CodeBlock code={paste.content} language={paste.language} />
+            </>
+          )}
           {paste.problemTitle && (
             <div className="problem-context">
               <p className="eyebrow">LINKED LEETCODE PROBLEM</p><strong>{paste.problemTitle}</strong>
@@ -362,19 +423,23 @@ export default function ViewPaste() {
               {paste.problemUrl && <a href={paste.problemUrl} target="_blank" rel="noreferrer">Open problem <ExternalLink size={13} /></a>}
             </div>
           )}
-          {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
-            <section className="learning-notes" aria-label="Solution learning notes">
-              <p className="eyebrow">THE THINKING BEHIND THE CODE</p>
-              {paste.approach && <div><h3>Approach & intuition</h3><p>{paste.approach}</p></div>}
-              {(paste.timeComplexity || paste.spaceComplexity) && <div className="complexity-row">
-                {paste.timeComplexity && <span><small>TIME</small><strong>{paste.timeComplexity}</strong></span>}
-                {paste.spaceComplexity && <span><small>SPACE</small><strong>{paste.spaceComplexity}</strong></span>}
-              </div>}
-              {paste.keyTakeaway && <div><h3>Key takeaway & edge cases</h3><p>{paste.keyTakeaway}</p></div>}
-            </section>
+          {!hideSolutionUntilRecall && (
+            <>
+              {(paste.approach || paste.timeComplexity || paste.spaceComplexity || paste.keyTakeaway) && (
+                <section className="learning-notes" aria-label="Solution learning notes">
+                  <p className="eyebrow">THE THINKING BEHIND THE CODE</p>
+                  {paste.approach && <div><h3>Approach & intuition</h3><p>{paste.approach}</p></div>}
+                  {(paste.timeComplexity || paste.spaceComplexity) && <div className="complexity-row">
+                    {paste.timeComplexity && <span><small>TIME</small><strong>{paste.timeComplexity}</strong></span>}
+                    {paste.spaceComplexity && <span><small>SPACE</small><strong>{paste.spaceComplexity}</strong></span>}
+                  </div>}
+                  {paste.keyTakeaway && <div><h3>Key takeaway & edge cases</h3><p>{paste.keyTakeaway}</p></div>}
+                </section>
+              )}
+              {paste.tags?.length > 0 && <div className="tag-row detail-tags">{paste.tags.map((tag) => <span key={tag}># {tag}</span>)}</div>}
+              {paste.topic && <p className="topic-note">Pattern / topic: <strong>{paste.topic}</strong></p>}
+            </>
           )}
-          {paste.tags?.length > 0 && <div className="tag-row detail-tags">{paste.tags.map((tag) => <span key={tag}># {tag}</span>)}</div>}
-          {paste.topic && <p className="topic-note">Pattern / topic: <strong>{paste.topic}</strong></p>}
         </section>
         <aside className="history-panel">
           <button className="history-toggle" type="button" onClick={() => setShowHistory(!showHistory)}><History size={16} /> Version history <span>{paste.historyCount}</span></button>
