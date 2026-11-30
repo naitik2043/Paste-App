@@ -41,7 +41,7 @@ This roadmap is a product plan, not a claim that every listed capability is impl
 - Keep the in-memory limiter for local and isolated test configurations only.
 - Emit request IDs, normalized route names, HTTP status, duration and error type without logging request bodies, credentials or share tokens.
 - Maintain compound indexes around owner-scoped listing, folders, language filtering, solution comparison and due reviews.
-- Add a read-only production smoke test and a separate authenticated API journey.
+- Maintain a read-only production smoke suite and a separate authenticated API journey, and keep their coverage boundaries explicit.
 - Run the authenticated journey only against a dedicated test account and clean up its temporary records.
 
 **Acceptance criteria**
