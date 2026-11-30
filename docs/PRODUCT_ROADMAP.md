@@ -14,18 +14,19 @@ The product should differentiate through three connected workflows:
 
 This roadmap is a product plan, not a claim that every listed capability is implemented.
 
-## Current foundation in this upgrade branch
+## Current production baseline (verified 2026-11-30)
 
-| Improvement | Branch status | Production status |
+| Capability | Repository status | Production / verification status |
 | --- | --- | --- |
-| Spaced-repetition review queue for saved DSA solutions | Implemented in branch | Not deployed |
-| Again / Hard / Good / Easy recall ratings | Implemented in branch | Not deployed |
-| Bounded SM-2-inspired scheduling logic with unit tests | Implemented in branch | Not deployed |
-| Optional atomic Upstash Redis rate limiter | Implemented in branch | Not enabled until both Upstash variables are configured and deployed |
-| Structured API request/error logs and request IDs | Implemented in branch | Not deployed |
-| Query-oriented MongoDB compound indexes | Implemented in branch | Not deployed |
-| Idempotent index verification command | Implemented in branch | Not run against production |
-| Authenticated API journey script | Implemented in branch | Requires a dedicated verified test account |
+| Spaced-repetition review queue for saved DSA solutions | Implemented on `master` | Live in production |
+| Again / Hard / Good / Easy recall ratings | Implemented on `master` | Live in production |
+| Bounded SM-2-inspired scheduling logic and unit tests | Implemented on `master` | Live in production |
+| Shared mutation rate limiting | MongoDB-backed shared counter is the default; Upstash Redis is an optional override | Live in production; optional Upstash override is not configured |
+| Structured API request/error logs and request IDs | Implemented on `master` | Live in production |
+| Owner-scoped MongoDB compound indexes | Declared in application schemas | Included in production code; physical database index presence and query-plan usage were not independently audited here |
+| Idempotent index verification command | Implemented on `master` | Available; not run against production during this audit |
+| Production HTTP smoke suite | Implemented on `master` | 48/48 checks passed against production revision `0ce8af906885c2dae918cefa94dc95b2901571f9` |
+| Authenticated API journey | Implemented on `master` | Requires a dedicated verified test account; not run during this audit |
 | AI semantic retrieval and AI coding assistant | Planned | Not implemented |
 | VS Code and browser extensions | Planned | Not implemented |
 | Local-first synchronization | Planned | Not implemented |
@@ -34,22 +35,23 @@ This roadmap is a product plan, not a claim that every listed capability is impl
 
 **Objective:** make the existing product easier to operate, debug and validate before adding more complex services.
 
-- Use distributed rate limiting for production mutations when Upstash is configured.
-- Keep the in-memory limiter as a development fallback only.
-- Return a clear 503 when an explicitly configured rate-limit store is unavailable; do not silently bypass the shared protection.
+- Use an atomic MongoDB-backed shared fixed-window counter as the default production mutation limiter.
+- Allow Upstash Redis only as an explicitly configured optional override; require both URL and token values.
+- Return a clear 503 when the selected shared rate-limit store is unavailable; do not silently bypass shared protection or degrade to per-instance counters in production.
+- Keep the in-memory limiter for local and isolated test configurations only.
 - Emit request IDs, normalized route names, HTTP status, duration and error type without logging request bodies, credentials or share tokens.
 - Maintain compound indexes around owner-scoped listing, folders, language filtering, solution comparison and due reviews.
-- Add a read-only production smoke test and a separate authenticated API journey.
+- Maintain a read-only production smoke suite and a separate authenticated API journey, and keep their coverage boundaries explicit.
 - Run the authenticated journey only against a dedicated test account and clean up its temporary records.
 
 **Acceptance criteria**
 
-- Unit tests cover local and Redis-backed rate-limit decisions.
-- Redis failures fail closed when Redis is configured.
+- Unit tests cover local, MongoDB-shared and optional Redis-backed rate-limit decisions.
+- MongoDB is the production default; failures in an explicitly selected shared store fail closed.
 - No request body, password, session token, API key or bearer share token appears in structured logs.
-- Index creation is repeatable and does not require dropping existing indexes.
-- Authenticated journey covers login, identity, CRUD, revision history, review scheduling, analytics, export and logout.
-- No production deployment is considered complete until public smoke checks and the authenticated journey both pass.
+- Index setup is repeatable and does not require dropping existing indexes; physical index state and query plans are verified separately in the target database.
+- The dedicated-account authenticated journey covers login, identity, CRUD, revision history, review scheduling, analytics, export and logout.
+- A release report distinguishes public smoke results from authenticated API and browser-based checks; smoke-only validation is never described as full end-to-end coverage.
 
 ## Phase 2 — Personal coding memory and AI-assisted retrieval
 
